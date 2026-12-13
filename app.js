@@ -94,24 +94,46 @@ const D = { airports: [], capitals: [], firs: [], terrain: [], land: [], sectorP
 
 async function loadData() {
   const j = f => fetch('data/' + f).then(r => { if (!r.ok) throw new Error(`Missing data file ${f}`); return r.json(); });
-  const [airports, capitals, fir, terrain, land, ci, cap, facts, ko] = await Promise.all([
+  const [airports, capitals, fir, terrain, land, ci, cap, facts, ko, firKo] = await Promise.all([
     j('airports.json'), j('capitals.json'), j('fir.geojson'), j('terrain.json'), j('land.geojson'),
-    j('country_info.json'), j('capital_info.json'), j('country_facts.json'), j('ko_texts.json')]);
+    j('country_info.json'), j('capital_info.json'), j('country_facts.json'), j('ko_texts.json'), j('fir_ko.json')]);
   D.airports = airports;
+  D.icaoCC = icaoPrefixes(airports);
+  const koFir = koNamer(firKo);
   D.capitals = capitals.map(c => ({ ...c, id: `${c.name}|${c.iso}` }));
   D.firs = fir.features.map(f => {
     const p = f.properties, id = p.id;
-    return { id, name: p.name || '', oceanic: !!p.oceanic, lat: p.lat, lon: p.lon, shape: makeShape(f.geometry),
+    return { id, name: p.name || '', ko: koFir(p.name || ''), oceanic: !!p.oceanic, lat: p.lat, lon: p.lon, shape: makeShape(f.geometry),
       isSector: id.includes('-'), parentID: id.split('-')[0] };
   }).filter(f => f.shape.rings.length);
   D.sectorParents = new Set(D.firs.filter(f => f.isSector).map(f => f.parentID));
-  D.terrain = terrain.map(t => ({ ...t, id: `${t.kind}|${t.name}|${t.lat}`, maxDelta: 560 / 2 ** t.z,
+  D.terrain = terrain.map(t => ({ ...t, id: `${t.kind}|${t.name}|${t.lat}`, maxDelta: (t.kind === 'peak' || t.kind === 'depression' ? 1120 : 2240) / 2 ** t.z,
     isPoint: t.kind === 'peak' || t.kind === 'depression', displayName: KO && t.ko ? t.ko : t.name }));
   D.land = land.features.map(f => ({ shape: makeShape(f.geometry), capital: undefined }));
   D.countryInfo = ci; D.capitalInfo = cap; D.facts = facts; D.ko = ko;
   D.loaded = true;
 }
-const firTitle = f => f.name ? `${f.id} · ${f.name}` : f.id;
+const firTitle = f => (f.name ? `${f.id} · ${f.name}` : f.id) + (f.ko ? ` (${f.ko})` : '');
+/** Korean reading of a FIR name: known place names and common words are replaced, the rest stays as is. */
+function koNamer({ places, terms }) {
+  const rx = dict => new RegExp(`(^|[^A-Za-zÀ-ÿ'])(${Object.keys(dict).sort((a, b) => b.length - a.length)
+    .map(k => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})(?=[^A-Za-zÀ-ÿ']|$)`, 'g');
+  const pr = rx(places), tr = rx(terms);
+  return name => {
+    const out = name.trim().replace(pr, (m, a, k) => a + places[k]).replace(tr, (m, a, k) => a + terms[k]);
+    return /[가-힣]/.test(out) ? out : '';
+  };
+}
+/** Country of each ICAO location prefix (2 letters, else 1), taken from the bundled airports. */
+function icaoPrefixes(airports) {
+  const count = {};
+  for (const a of airports) for (const k of [a.icao.slice(0, 2), a.icao[0]]) {
+    const m = count[k] ||= {}; m[a.cc] = (m[a.cc] || 0) + 1;
+  }
+  const out = {};
+  for (const [k, m] of Object.entries(count)) out[k] = Object.entries(m).sort((x, y) => y[1] - x[1])[0][0];
+  return out;
+}
 function isShown(f, level) {
   if (level === 'country') return !f.isSector;
   if (level === 'all') return true;
@@ -134,23 +156,25 @@ function nearestAirports(p, n) {
 const mapCode = a => a.iata || a.icao;
 
 // ---------- map ----------
+const SEOUL = [37.5665, 126.978];   // opening view when the current position is not available
 const map = L.map('map', {
   zoomControl: false, attributionControl: true, worldCopyJump: true, minZoom: 2, maxZoom: 14,
   doubleClickZoom: false, zoomSnap: 0.25, zoomDelta: 1, wheelPxPerZoomLevel: 90, inertia: true,
-  preferCanvas: true, center: [25, 10], zoom: 3,
+  preferCanvas: true, center: SEOUL, zoom: 6,
 });
 map.attributionControl.setPrefix(false);
-const firRenderer = L.canvas({ padding: 0.4, tolerance: 0 });
-const landRenderer = L.canvas({ padding: 0.4, tolerance: 0, pane: 'tilePane' });
+// Smaller canvas padding keeps the canvases under iPad Safari's canvas memory limit.
+const firRenderer = L.canvas({ padding: 0.25, tolerance: 0 });
+const landRenderer = L.canvas({ padding: 0.25, tolerance: 0, pane: 'tilePane' });
 
 const BASES = {
   night: L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-    subdomains: 'abcd', maxZoom: 19, attribution: '© OpenStreetMap contributors © CARTO' }),
+    subdomains: 'abcd', maxZoom: 19, updateWhenZooming: false, attribution: '© OpenStreetMap contributors © CARTO' }),
   hybrid: L.layerGroup([
     L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
-      maxZoom: 19, attribution: 'Imagery © Esri, Maxar, Earthstar Geographics' }),
+      maxZoom: 19, updateWhenZooming: false, attribution: 'Imagery © Esri, Maxar, Earthstar Geographics' }),
     L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', {
-      maxZoom: 19 }),
+      maxZoom: 19, updateWhenZooming: false }),
   ]),
 };
 let online = navigator.onLine;
@@ -371,7 +395,7 @@ function updateHUD() {
   const firs = firsAt(c.lat, c.lng, level);
   const col = FIR_COLORS[S.get('fir.color')];
   $('#hudFirs').innerHTML = firs.length ? firs.slice(0, 3).map(f =>
-    `<div class="firline"><i style="background:${f.oceanic ? CYAN : col}"></i><div><b>${esc(f.id)}</b>${f.name ? `<span> (${esc(f.name)})</span>` : ''}</div></div>`).join('')
+    `<div class="firline"><i style="background:${f.oceanic ? CYAN : col}"></i><div><b>${esc(f.id)}</b>${f.name ? `<span> (${esc(f.name)}${f.ko ? ' · ' + esc(f.ko) : ''})</span>` : ''}</div></div>`).join('')
     : '<div class="muted strong">FIR: none / unknown</div>';
   centerCountry = countryAt(c.lat, wrapLon(c.lng));
   $('#hudCountry').textContent = centerCountry ? `${flagEmoji(centerCountry.iso)} ${centerCountry.country} · ${centerCountry.name.replace(/\s+/g, ' ')}` : '';
@@ -387,7 +411,7 @@ function updateGPS(state) {
 }
 
 // ---------- location ----------
-let watchId = null, meMarker = null, wantsCenter = false, gpsDenied = false;
+let watchId = null, meMarker = null, wantsCenter = false, gpsDenied = false, quietCenter = false;
 function startLocation() {
   if (!('geolocation' in navigator)) { alert('Location is not available in this browser.'); return; }
   if (watchId !== null) return;
@@ -407,13 +431,13 @@ function startLocation() {
     if (err.code === 1) {
       gpsDenied = true;
       navigator.geolocation.clearWatch(watchId); watchId = null;
-      if (wantsCenter) alert('Location is off. Allow location for this site (Settings › Privacy & Security › Location Services › Safari Websites) to see your position on the map.');
+      if (wantsCenter && !quietCenter) alert('Location is off. Allow location for this site (Settings › Privacy & Security › Location Services › Safari Websites) to see your position on the map.');
       wantsCenter = false;
     }
   }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 30000 });
 }
 function locate() {
-  wantsCenter = true;
+  wantsCenter = true; quietCenter = false;
   if (userPos) { wantsCenter = false; map.setView([userPos.lat, nearLon(userPos.lon)], 6); }
   gpsDenied = false;
   startLocation();
@@ -535,6 +559,9 @@ const row = (k, v) => `<div class="row"><span>${esc(k)}</span><span class="v">${
 const sec = t => `<div class="sec">${esc(t)}</div>`;
 
 function onPick(kind, item, opts = {}) {
+  try { pick(kind, item, opts); } catch (e) { console.error(e); alert('Could not open this item: ' + e.message); }
+}
+function pick(kind, item, opts) {
   if (opts.recenter) {
     if (kind === 'airport') flyTo(item.lat, item.lon, 1.2);
     else if (kind === 'capital') flyTo(item.lat, item.lon, 3);
@@ -552,7 +579,10 @@ function onPick(kind, item, opts = {}) {
 function flyTo(lat, lon, delta) {
   const h = map.getSize().y || 600;
   const z = Math.log2(h / 256 * 170 / Math.max(delta, 0.01));
-  map.flyTo([lat, nearLon(lon)], Math.max(2, Math.min(13, z)), { duration: 0.8 });
+  if (!isFinite(z)) return;
+  // A long flyTo loads map tiles at every zoom it passes, which can run iPad Safari out of memory.
+  const to = [lat, nearLon(lon)], zoom = Math.max(2, Math.min(13, z));
+  map.setView(to, zoom, { animate: Math.abs(zoom - map.getZoom()) <= 3 && map.getBounds().pad(0.5).contains(to) });
 }
 
 // --- Airport + weather
@@ -671,11 +701,90 @@ function capitalDetail(body, c) {
       <div class="row"><a href="${esc(info.url)}" target="_blank" rel="noopener" class="sub" style="color:#0a84ff">${ko ? '출처: 위키백과 (CC BY-SA)' : 'Source: Wikipedia (CC BY-SA)'}</a></div></div>` : '';
     h += wiki(L2('About the country', '국가 소개'), ci, countryText);
     h += wiki(L2('About the capital', '수도 소개'), capInfo);
+    h += `<div style="margin-top:12px"><button class="primary" id="more">${ko ? '자세히 보기 (최신 정보)' : 'More details (latest)'}</button></div>`;
     if (hasKo) h = `<div style="display:flex;justify-content:flex-end;margin-bottom:8px"><button class="pill" id="lang">${ko ? 'English' : '한국어로 보기'}</button></div>` + h;
     body.innerHTML = h;
     if (hasKo) $('#lang', body).onclick = () => { showKorean = !showKorean; draw(); };
+    $('#more', body).onclick = () => openSheet(c.name.replace(/\s+/g, ' ') + (ko ? ' 자세히' : ' details'), b => capitalMore(b, c), { push: true });
   };
   draw();
+}
+
+// --- Capital "more details": fetched live from Wikipedia and Wikidata, kept for offline use
+const MORE_KEY = id => 'more.' + id;
+async function getJSON(url) {
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 15000);
+  try { const r = await fetch(url, { signal: ctl.signal }); if (!r.ok) throw new Error('HTTP ' + r.status); return await r.json(); }
+  finally { clearTimeout(t); }
+}
+const wikiSummary = (lang, title) => getJSON(`https://${lang}.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title.replace(/ /g, '_'))}`);
+const WD = 'https://www.wikidata.org/w/api.php?format=json&origin=*&action=wbgetentities';
+async function fetchCapitalMore(c) {
+  const url = D.capitalInfo[c.id]?.url || '';
+  const enTitle = decodeURIComponent(url.split('/wiki/')[1] || '') || c.name.trim();
+  const en = await wikiSummary('en', enTitle);
+  const qid = en.wikibase_item;
+  const ent = qid ? (await getJSON(`${WD}&ids=${qid}&props=claims|sitelinks&sitefilter=kowiki`)).entities?.[qid] : null;
+  const claims = ent?.claims || {};
+  const when = x => x.qualifiers?.P585?.[0]?.datavalue?.value?.time || '';
+  // Current value: preferred rank first, never deprecated or ended (P582), newest point in time (P585) first.
+  const latest = p => {
+    const ok = (claims[p] || []).filter(x => x.mainsnak?.datavalue && x.rank !== 'deprecated' && !x.qualifiers?.P582);
+    const pool = ok.some(x => x.rank === 'preferred') ? ok.filter(x => x.rank === 'preferred') : ok;
+    return pool.sort((a, b) => when(b).localeCompare(when(a)))[0] || null;
+  };
+  const amount = (x, unit) => x && (!unit || (x.mainsnak.datavalue.value.unit || '').endsWith(unit)) ? Number(x.mainsnak.datavalue.value.amount) : null;
+  const pop = latest('P1082'), hog = latest('P6'), tz = latest('P421'), web = latest('P856');
+  const ids = [hog, tz].filter(Boolean).map(x => x.mainsnak.datavalue.value.id);
+  const labels = ids.length ? (await getJSON(`${WD}&ids=${ids.join('|')}&props=labels&languages=ko|en`)).entities : {};
+  const label = x => { const e = x && labels[x.mainsnak.datavalue.value.id]; return e ? (e.labels.ko || e.labels.en)?.value || '' : ''; };
+  const koTitle = ent?.sitelinks?.kowiki?.title;
+  const ko = koTitle ? await wikiSummary('ko', koTitle).catch(() => null) : null;
+  return {
+    text: ko?.extract || en.extract || '', textKo: !!ko?.extract,
+    url: (ko || en).content_urls?.mobile?.page || (ko || en).content_urls?.desktop?.page || url,
+    revised: (ko || en).timestamp || null, thumb: en.thumbnail?.source || null,
+    pop: amount(pop), popYear: pop ? when(pop).slice(1, 5) : '', area: amount(latest('P2046'), 'Q712226'),
+    elev: amount(latest('P2044'), 'Q11573'), hog: label(hog), tz: label(tz), web: web?.mainsnak.datavalue.value || '',
+    fetchedAt: Date.now(),
+  };
+}
+function capitalMore(body, c) {
+  const render = state => {
+    if (state.loading) { body.innerHTML = '<div class="group"><div class="row" style="justify-content:flex-start"><div class="spin" style="width:18px;height:18px;border-width:2px"></div><span class="sub">최신 정보를 가져오는 중…</span></div></div>'; return; }
+    if (state.error) {
+      body.innerHTML = `<div class="group"><div class="txt"><div class="sub">⚠︎ ${esc(state.error)}</div><button class="pill" style="margin-top:8px">다시 시도</button></div></div>`;
+      $('button', body).onclick = () => load(true); return;
+    }
+    const m = state.m;
+    const date = t => t ? new Date(t).toLocaleDateString('ko-KR') : '';
+    body.innerHTML = `${m.thumb ? `<img src="${esc(m.thumb)}" alt="" style="width:100%;max-height:240px;object-fit:cover;border-radius:12px;margin-bottom:10px">` : ''}
+      ${sec('최신 정보 (위키데이터)')}<div class="group">
+        ${m.pop ? row('도시 인구' + (m.popYear ? ` (${m.popYear})` : ''), fmtInt(m.pop)) : ''}
+        ${m.area ? row('면적', `${fmtInt(Math.round(m.area))} km²`) : ''}${m.elev != null ? row('해발 고도', `${fmtInt(Math.round(m.elev))} m`) : ''}
+        ${m.hog ? row('시장·행정 수반', m.hog) : ''}${m.tz ? row('시간대', m.tz) : ''}
+        ${m.web ? `<div class="row"><span>공식 웹사이트</span><a class="v" href="${esc(m.web)}" target="_blank" rel="noopener" style="color:#0a84ff">${esc(m.web.replace(/^https?:\/\//, '').replace(/\/$/, ''))}</a></div>` : ''}</div>
+      ${m.text ? sec(m.textKo ? '도시 소개 (한국어 위키백과)' : '도시 소개 (영어 위키백과)') + `<div class="group"><div class="txt">${esc(m.text)}</div>
+        <div class="row"><a href="${esc(m.url)}" target="_blank" rel="noopener" class="sub" style="color:#0a84ff">출처: 위키백과 (CC BY-SA)${m.revised ? ` · ${date(m.revised)} 수정본` : ''}</a></div></div>` : ''}
+      <div class="row"><span class="sub">${m.fromCache ? '⚠︎ 오프라인: 저장된 정보 · ' : ''}${date(m.fetchedAt)} 가져옴</span><button class="pill">↻ 새로고침</button></div>
+      <div class="foot">위키백과·위키데이터의 공개 정보이며 실시간 검증된 자료는 아닙니다.</div>`;
+    $('.row > button.pill', body).onclick = () => load(true);
+  };
+  const load = async force => {
+    const saved = localStorage.getItem(MORE_KEY(c.id));
+    const m0 = saved && JSON.parse(saved);
+    if (!force && m0 && Date.now() - m0.fetchedAt < 7 * 864e5) return render({ m: m0 });
+    render({ loading: true });
+    try {
+      const m = await fetchCapitalMore(c);
+      localStorage.setItem(MORE_KEY(c.id), JSON.stringify(m));
+      render({ m });
+    } catch (e) {
+      if (m0) render({ m: { ...m0, fromCache: true } });
+      else render({ error: navigator.onLine ? '최신 정보를 가져오지 못했어요. 잠시 후 다시 시도해 주세요.' : '인터넷 연결이 없어요. 자세히 보기는 네트워크가 필요해요.' });
+    }
+  };
+  load(false);
 }
 const KIND_NAMES = { range: 'Mountain range', desert: 'Desert', plateau: 'Plateau', plain: 'Plain / basin / valley',
   coast: 'Peninsula / cape', peak: 'Peak', depression: 'Depression' };
@@ -686,9 +795,53 @@ function terrainDetail(body, t) {
     <div class="foot">${t.isPoint ? 'Elevations are approximate (Natural Earth). Use official charts for obstacle and terrain clearance.'
       : 'Area names mark an approximate center point, not an exact boundary.'}</div>`;
 }
+const REGION_KO = new Intl.DisplayNames(['ko'], { type: 'region' });
+const koRegion = iso => { try { return iso ? REGION_KO.of(iso) : ''; } catch { return ''; } };
+// ICAO location-indicator regions by first letter.
+const ICAO_AREA = { A: '서태평양 남부', B: '그린란드·아이슬란드', C: '캐나다', D: '서아프리카', E: '북유럽', F: '중남부 아프리카',
+  G: '서아프리카·마그레브', H: '동·북동 아프리카', K: '미국 본토', L: '남유럽·지중해', M: '중미·카리브', N: '남태평양',
+  O: '중동·서남아시아', P: '북태평양·알래스카', R: '동아시아(한·일·대만·필리핀)', S: '남미', T: '카리브 동부',
+  U: '러시아·구소련', V: '남아시아·동남아 대륙부', W: '동남아 해양부', Y: '호주', Z: '중국·몽골·북한' };
+/** FIRs whose area touches this one, found by testing points just around its boundary. */
+function firNeighbors(f) {
+  const found = new Map(), d = 0.08;
+  for (const r of f.shape.rings) {
+    const step = Math.max(1, Math.floor(r.length / 160));
+    for (let i = 0; i < r.length; i += step) {
+      const [x, y] = r[i];
+      for (const [dx, dy] of [[d, 0], [-d, 0], [0, d], [0, -d]]) for (const g of firsAt(y + dy, x + dx, 'country'))
+        if (g.id !== f.id && g.id !== f.parentID && g.parentID !== f.id) found.set(g.id, g);
+    }
+  }
+  return [...found.values()].sort((a, b) => a.id.localeCompare(b.id));
+}
 function firDetail(body, f) {
-  body.innerHTML = `<div class="group">${row('Identifier', f.id)}${f.name ? row('Name', f.name) : ''}${row('Type', f.oceanic ? 'Oceanic FIR' : 'FIR / UIR')}</div>
-    <div class="foot">Boundaries come from community data (VATSIM) and are approximate. Always use official AIP and charts for flight planning.</div>`;
+  const cc = D.icaoCC[f.id.slice(0, 2)] || D.icaoCC[f.id[0]], country = koRegion(cc);
+  const parent = f.isSector ? D.firs.find(x => x.id === f.parentID && !x.isSector) : null;
+  const subs = D.firs.filter(x => x.isSector && x.parentID === f.id);
+  const airports = D.airports.filter(a => a.large && shapeContains(f.shape, a.lon, a.lat)).sort((a, b) => (b.rt || 0) - (a.rt || 0)).slice(0, 8);
+  const neighbors = firNeighbors(f);
+  body.innerHTML = `<div class="group">${row('식별부호', f.id)}${f.name ? row('이름', f.name) : ''}${f.ko ? row('한국어 발음', f.ko) : ''}
+    ${row('유형', f.oceanic ? '해양 FIR (Oceanic)' : f.isSector ? '섹터 (FIR 하위 구역)' : 'FIR / UIR')}
+    ${country ? row('국가', `${flagEmoji(cc)} ${country}`) : ''}${ICAO_AREA[f.id[0]] ? row('ICAO 지역', `${f.id[0]} · ${ICAO_AREA[f.id[0]]}`) : ''}
+    ${row('중심 위치', fmtPos(f.lat, f.lon))}</div>
+    <div id="fl"></div>
+    <div class="foot">경계는 커뮤니티 데이터(VATSIM) 기준의 근사치입니다. 비행 계획에는 반드시 공식 AIP와 차트를 사용하세요.</div>`;
+  const list = (title, items, label, kind) => {
+    if (!items.length) return;
+    $('#fl', body).insertAdjacentHTML('beforeend', sec(title));
+    const g = document.createElement('div'); g.className = 'group';
+    for (const it of items) {
+      const b = document.createElement('button'); b.className = 'row btn'; b.textContent = label(it);
+      b.onclick = () => onPick(kind, it, { push: true });
+      g.appendChild(b);
+    }
+    $('#fl', body).appendChild(g);
+  };
+  list('상위 FIR', parent ? [parent] : [], firTitle, 'fir');
+  list(`하위 섹터 (${subs.length})`, subs, firTitle, 'fir');
+  list(`인접 FIR (${neighbors.length})`, neighbors, firTitle, 'fir');
+  list('구역 내 주요 공항', airports, a => `${a.icao}${a.iata ? ' / ' + a.iata : ''} · ${a.name}`, 'airport');
 }
 function pointDetail(body, p) {
   const firs = firsAt(p.lat, p.lon), near = nearestAirports(p, 5);
@@ -717,11 +870,11 @@ function searchSheet() {
     const run = () => {
       const s = q.value.trim().toLowerCase();
       if (s.length < 2) { res.innerHTML = '<div class="empty">🌐<br><b>Search the world</b><br>Airport (ICAO/IATA/name), capital, country or FIR code.</div>'; return; }
-      const caps = D.capitals.filter(c => c.name.toLowerCase().includes(s) || c.country.toLowerCase().includes(s));
+      const caps = D.capitals.filter(c => c.name.toLowerCase().includes(s) || c.country.toLowerCase().includes(s) || (koRegion(c.iso) || '').includes(q.value.trim()));
       const airs = D.airports.filter(a => a.icao.toLowerCase().startsWith(s) || a.iata.toLowerCase() === s
         || a.name.toLowerCase().includes(s) || a.city.toLowerCase().includes(s)).slice(0, 30);
       const ters = D.terrain.filter(t => t.name.toLowerCase().includes(s) || t.ko.includes(q.value.trim())).slice(0, 20);
-      const firs = D.firs.filter(f => f.id.toLowerCase().startsWith(s) || f.name.toLowerCase().includes(s)).slice(0, 20);
+      const firs = D.firs.filter(f => f.id.toLowerCase().startsWith(s) || f.name.toLowerCase().includes(s) || f.ko.includes(q.value.trim())).slice(0, 20);
       if (!caps.length && !airs.length && !ters.length && !firs.length) { res.innerHTML = `<div class="empty">No results for “${esc(q.value)}”</div>`; return; }
       res.innerHTML = '';
       const group = (title, items, html, kind) => {
@@ -730,7 +883,7 @@ function searchSheet() {
         const g = document.createElement('div'); g.className = 'group';
         for (const it of items) {
           const b = document.createElement('button'); b.className = 'row btn'; b.innerHTML = html(it);
-          b.onclick = () => { closeSheet(); setTimeout(() => onPick(kind, it, { recenter: true }), 50); };
+          b.onclick = () => { document.activeElement?.blur(); closeSheet(); setTimeout(() => onPick(kind, it, { recenter: true }), 300); };
           g.appendChild(b);
         }
         res.appendChild(g);
@@ -901,7 +1054,8 @@ loadData().then(() => {
   $('#loading').innerHTML = `<div style="font-size:30px">⚠︎</div><div class="strong">Could not load map data</div><div class="sub">${esc(err.message)}</div><button class="primary" onclick="location.reload()">Try again</button>`;
 });
 // Ask once whether location may be used, so the HUD can show your FIR.
-if (navigator.permissions?.query) navigator.permissions.query({ name: 'geolocation' }).then(s => { if (s.state === 'granted') startLocation(); else updateGPS('off'); }).catch(() => updateGPS('off'));
-else updateGPS('off');
+// Open at the current position; the map stays on Seoul when location is off or unavailable.
+if ('geolocation' in navigator) { wantsCenter = true; quietCenter = true; startLocation(); } else updateGPS('off');
+map.on('dragstart', () => { wantsCenter = false; });
 
 if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
