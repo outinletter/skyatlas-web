@@ -539,8 +539,15 @@ function onAlertToggle() {
 const sheet = { stack: [] };
 function openSheet(title, render, opts = {}) {
   sheet.stack = opts.push ? [...sheet.stack, { title, render, opts }] : [{ title, render, opts }];
+  sheet.openedAt = Date.now();
   drawSheet();
 }
+// A tap anywhere outside the panel closes it (map markers and the top bar open their own panels instead).
+document.addEventListener('click', e => {
+  if (!sheet.stack.length || !S.get('disclaimerAccepted') || Date.now() - sheet.openedAt < 400) return;
+  if (e.target.closest('#sheet, #top, .leaflet-marker-icon')) return;
+  closeSheet();
+});
 function drawSheet() {
   const top = sheet.stack[sheet.stack.length - 1];
   if (!top) { $('#sheet').hidden = true; return; }
