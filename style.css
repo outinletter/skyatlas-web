@@ -48,7 +48,8 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 #tools { width: 52px; border-radius: 26px; overflow: hidden; display: flex; flex-direction: column; max-height: calc(100dvh - max(var(--safe-t), 24px) - var(--safe-b) - 70px); overflow-y: auto; }
 #toolList { display: flex; flex-direction: column; }
 #toolList[hidden] { display: none; }
-.tb { width: 52px; height: 50px; display: grid; place-items: center; font-size: 19px; font-weight: 600; border-top: 0.5px solid var(--line); }
+.tb { width: 52px; height: 42px; display: grid; place-items: center; font-size: 19px; font-weight: 600; border-top: 0.5px solid var(--line); }
+.tb.txt { font-size: 14px; letter-spacing: -.3px; }
 #btnTools { border-top: 0; }
 .tb:active { background: rgba(255,255,255,.12); }
 .tb:disabled { opacity: .3; }

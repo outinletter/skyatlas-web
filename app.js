@@ -1018,7 +1018,7 @@ function applyText() {
   $('[data-act=bigger]').disabled = i >= 6;
   $('[data-act=smaller]').disabled = i <= 0;
 }
-function applyLang() { $('[data-act=lang]').textContent = KO ? '한' : 'EN'; }
+function applyLang() { $('[data-act=lang]').textContent = KO ? 'EN' : '한'; }  // shows the language it switches to
 applyLang();
 $('#bClose').onclick = () => $('#banner').hidden = true;
 
