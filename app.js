@@ -786,6 +786,45 @@ function capitalMore(body, c) {
   };
   load(false);
 }
+
+// --- Save every capital's details (text and photo) for offline use: in the background when online, at most weekly.
+const MORE_ALL = 'more.all', IMG_CACHE = 'skyatlas-img', WEEK = 7 * 864e5;
+const moreAll = { running: false, done: 0, total: 0, failed: 0 };
+async function saveImage(url) {
+  if (!url || !('caches' in window)) return;
+  const c = await caches.open(IMG_CACHE);
+  if (await c.match(url)) return;
+  const r = await fetch(url, { mode: 'cors' });
+  if (r.ok) await c.put(url, r);
+}
+async function saveAllCapitals(force = false) {
+  if (moreAll.running || !navigator.onLine || !D.loaded) return;
+  if (!force && Date.now() - Number(localStorage.getItem(MORE_ALL) || 0) < WEEK) return;
+  Object.assign(moreAll, { running: true, done: 0, failed: 0, total: D.capitals.length });
+  moreAllProgress();
+  const queue = D.capitals.slice();
+  const worker = async () => {
+    for (let c; (c = queue.shift());) {
+      try {
+        const saved = JSON.parse(localStorage.getItem(MORE_KEY(c.id)) || 'null');
+        let m = saved;
+        if (force || !saved || Date.now() - saved.fetchedAt >= WEEK) { m = await fetchCapitalMore(c); localStorage.setItem(MORE_KEY(c.id), JSON.stringify(m)); }
+        await saveImage(m.thumb).catch(() => {});
+      } catch { moreAll.failed++; }
+      moreAll.done++; moreAllProgress();
+    }
+  };
+  await Promise.all([worker(), worker(), worker()]);
+  moreAll.running = false;
+  if (moreAll.failed < moreAll.total / 10) localStorage.setItem(MORE_ALL, String(Date.now()));
+  moreAllProgress();
+}
+function moreAllText() {
+  if (moreAll.running) return `저장 중 ${moreAll.done}/${moreAll.total}`;
+  const last = Number(localStorage.getItem(MORE_ALL) || 0);
+  return (last ? `${new Date(last).toLocaleDateString('ko-KR')} 전체 저장됨` : '아직 전체 저장 전') + (moreAll.failed ? ` · ${moreAll.failed}곳 실패` : '');
+}
+function moreAllProgress() { const el = document.getElementById('moreAll'); if (el) el.textContent = moreAllText(); }
 const KIND_NAMES = { range: 'Mountain range', desert: 'Desert', plateau: 'Plateau', plain: 'Plain / basin / valley',
   coast: 'Peninsula / cape', peak: 'Peak', depression: 'Depression' };
 function terrainDetail(body, t) {
@@ -921,6 +960,9 @@ function layersSheet() {
         ${'vibrate' in navigator ? tog('alert.haptic', 'Haptic', 'alert.on') : ''}${tog('alert.awake', 'Keep screen on', 'alert.on')}
         <button class="row btn" id="testAlert" style="color:#0a84ff">Test alert</button></div>
       <div class="foot">While your position is tracked, SkyAtlas alerts when you cross into another country-level FIR, and warns ahead of time along your current track (needs about 50 kt or more). On the web this works while SkyAtlas is open on screen. Boundaries are approximate; not for navigation.</div>
+      ${sec('오프라인 저장')}<div class="group"><div class="row"><span>수도 자세히 보기 (글·사진)</span><span class="v" id="moreAll">${moreAllText()}</span></div>
+        <button class="row btn" id="saveAll" style="color:#0a84ff">지금 전체 다시 저장</button></div>
+      <div class="foot">온라인일 때 모든 수도의 최신 정보와 사진을 자동으로 받아 두고, 일주일마다 새로 받아요.</div>
       ${sec('About')}<div class="group"><button class="row btn" id="showDisc" style="color:#0a84ff">Safety notice</button>
         <div class="row"><a href="https://outinletter.github.io/privacy-policy/skyatlas.html" target="_blank" rel="noopener">Privacy Policy</a></div>
         <div class="txt foot">Offline: all aviation data is built in and saved for offline use after the first visit. Without a network the map switches to a built-in offline base map (country shapes only). Weather needs a network and shows the last saved report when offline.</div>
@@ -936,6 +978,7 @@ function layersSheet() {
     }));
     $('#testAlert', body).onclick = () => { unlockAudio(); fire('Test alert', 'This is how a FIR crossing alert looks and sounds.'); };
     $('#showDisc', body).onclick = () => disclaimer(true);
+    $('#saveAll', body).onclick = () => navigator.onLine ? saveAllCapitals(true) : alert('인터넷에 연결된 상태에서 저장할 수 있어요.');
   }, { full: true });
 }
 function disclaimer(fromLayers) {
@@ -1038,7 +1081,7 @@ function applyAll() { applyBase(); syncFIRs(); refreshMarkers(); updateHUD(); }
 // ---------- startup ----------
 let moveTimer = null;
 map.on('moveend zoomend', () => { clearTimeout(moveTimer); moveTimer = setTimeout(() => { refreshMarkers(); updateHUD(); }, 30); });
-window.addEventListener('online', () => { online = true; applyBase(); });
+window.addEventListener('online', () => { online = true; applyBase(); saveAllCapitals(); });
 window.addEventListener('offline', () => { online = false; applyBase(); });
 document.addEventListener('visibilitychange', updateAwake);
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); });
@@ -1050,6 +1093,7 @@ loadData().then(() => {
   $('#loading').hidden = true;
   applyBase(); syncFIRs(); refreshMarkers(); updateHUD();
   if (S.get('alert.on')) onAlertToggle();
+  setTimeout(() => saveAllCapitals(), 5000);
 }).catch(err => {
   $('#loading').innerHTML = `<div style="font-size:30px">⚠︎</div><div class="strong">Could not load map data</div><div class="sub">${esc(err.message)}</div><button class="primary" onclick="location.reload()">Try again</button>`;
 });
