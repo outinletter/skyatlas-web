@@ -113,7 +113,8 @@ async function loadData() {
   D.countryInfo = ci; D.capitalInfo = cap; D.facts = facts; D.ko = ko;
   D.loaded = true;
 }
-const firTitle = f => (f.name ? `${f.id} · ${f.name}` : f.id) + (f.ko ? ` (${f.ko})` : '');
+const firName = f => KO && f.ko ? (f.name ? `${f.ko} (${f.name})` : f.ko) : f.name;
+const firTitle = f => firName(f) ? `${f.id} · ${firName(f)}` : f.id;
 /** Korean reading of a FIR name: known place names and common words are replaced, the rest stays as is. */
 function koNamer({ places, terms }) {
   const rx = dict => new RegExp(`(^|[^A-Za-zÀ-ÿ'])(${Object.keys(dict).sort((a, b) => b.length - a.length)
@@ -399,7 +400,7 @@ function updateHUD() {
   const firs = firsAt(c.lat, c.lng, level);
   const col = FIR_COLORS[S.get('fir.color')];
   $('#hudFirs').innerHTML = firs.length ? firs.slice(0, 3).map(f =>
-    `<div class="firline" data-id="${esc(f.id)}"><i style="background:${f.oceanic ? CYAN : col}"></i><div><b>${esc(f.id)}</b>${f.name ? `<span> (${esc(f.name)}${f.ko ? ' · ' + esc(f.ko) : ''})</span>` : ''}</div></div>`).join('')
+    `<div class="firline" data-id="${esc(f.id)}"><i style="background:${f.oceanic ? CYAN : col}"></i><div><b>${esc(f.id)}</b>${firName(f) ? `<span> ${esc(firName(f))}</span>` : ''}</div></div>`).join('')
     : '<div class="muted strong">FIR: none / unknown</div>';
   centerCountry = countryAt(c.lat, wrapLon(c.lng));
   $('#hudCountry').textContent = centerCountry ? `${flagEmoji(centerCountry.iso)} ${centerCountry.country} · ${centerCountry.name.replace(/\s+/g, ' ')}` : '';
@@ -855,7 +856,7 @@ const ICAO_AREA = { A: '서태평양 남부', B: '그린란드·아이슬란드'
 function firDetail(body, f) {
   const cc = D.icaoCC[f.id.slice(0, 2)] || D.icaoCC[f.id[0]], country = koRegion(cc);
   const parent = f.isSector ? D.firs.find(x => x.id === f.parentID && !x.isSector) : null;
-  body.innerHTML = `<div class="group">${row('식별부호', f.id)}${f.name ? row('이름', f.name) : ''}${f.ko ? row('한국어 발음', f.ko) : ''}
+  body.innerHTML = `<div class="group">${row('식별부호', f.id)}${firName(f) ? row('이름', firName(f)) : ''}
     ${row('유형', f.oceanic ? '해양 FIR (Oceanic)' : f.isSector ? '섹터 (FIR 하위 구역)' : 'FIR / UIR')}
     ${country ? row('국가', `${flagEmoji(cc)} ${country}`) : ''}${ICAO_AREA[f.id[0]] ? row('ICAO 지역', `${f.id[0]} · ${ICAO_AREA[f.id[0]]}`) : ''}
     ${row('중심 위치', fmtPos(f.lat, f.lon))}</div>
