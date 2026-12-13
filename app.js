@@ -964,7 +964,10 @@ function layersSheet() {
       ${sec('오프라인 저장')}<div class="group"><div class="row"><span>수도 자세히 보기 (글·사진)</span><span class="v" id="moreAll">${moreAllText()}</span></div>
         <button class="row btn" id="saveAll" style="color:#0a84ff">지금 전체 다시 저장</button></div>
       <div class="foot">온라인일 때 모든 수도의 최신 정보와 사진을 자동으로 받아 두고, 일주일마다 새로 받아요.</div>
-      ${sec('About')}<div class="group"><button class="row btn" id="showDisc" style="color:#0a84ff">Safety notice</button>
+      ${sec('About')}<div class="group"><div class="row"><span>${tl('Developer', '개발자')}</span><span class="v">BS Jeon</span></div>
+        <a class="row" href="https://apps.apple.com/app/id6843771385" target="_blank" rel="noopener" style="justify-content:flex-start;gap:10px;color:inherit;text-decoration:none">
+          <img src="icon-152.png" alt="" width="32" height="32" style="border-radius:8px"><span style="flex:1">SkyAtlas Pilot<div class="sub">${tl('Get the iOS app on the App Store', 'App Store에서 iOS 앱 보기')}</div></span><span style="color:#0a84ff">›</span></a>
+        <button class="row btn" id="showDisc" style="color:#0a84ff">Safety notice</button>
         <div class="row"><a href="https://outinletter.github.io/privacy-policy/skyatlas.html" target="_blank" rel="noopener">Privacy Policy</a></div>
         <div class="txt foot">Offline: all aviation data is built in and saved for offline use after the first visit. Without a network the map switches to a built-in offline base map (country shapes only). Weather needs a network and shows the last saved report when offline.</div>
         <div class="txt foot">Data: OurAirports (public domain), OpenFlights routes (ODbL, used to pick international airports), VATSIM community FIR boundaries (VAT-Spy data project, CC BY-SA 4.0, simplified), Natural Earth (public domain), Wikipedia (CC BY-SA, country summaries), Wikidata (CC0) and World Bank (CC BY 4.0) for country facts, aviationweather.gov (NOAA). Base maps: © OpenStreetMap contributors, © CARTO, Esri.</div></div>`;
