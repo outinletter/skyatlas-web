@@ -362,13 +362,15 @@ function iconFor(w, sc) {
   const fs = 13.5 * sc;
   if (w.kind === 'capital') {
     const c = w.item, d = w.d;
-    return L.divIcon({ className: 'pin', iconSize: [d, d], iconAnchor: [d / 2, d / 2],
+    // The tap area covers the label too, so tapping the name opens the info like the flag does.
+    const lw = textWidth(c.name.replace(/\s+/g, ' '), fs) + 14;
+    return L.divIcon({ className: 'pin', iconSize: [d + 4 + lw, d], iconAnchor: [d / 2, d / 2],
       html: `<div class="disc cap" style="width:${d}px;height:${d}px;font-size:${d * 0.58}px">${flagEmoji(c.iso)}</div>` +
         `<div class="lbl capital" style="left:${d + 4}px;top:50%;transform:translateY(-50%);font-size:${fs}px">${esc(c.name.replace(/\s+/g, ' '))}</div>` });
   }
   if (w.kind === 'airport') {
-    const a = w.item, d = w.d;
-    return L.divIcon({ className: 'pin', iconSize: [d, d], iconAnchor: [d / 2 - w.o.x, d / 2 - w.o.y],
+    const a = w.item, d = w.d, lw = textWidth(mapCode(a), fs) + 6;
+    return L.divIcon({ className: 'pin', iconSize: [d + lw, d], iconAnchor: [d / 2 - w.o.x, d / 2 - w.o.y],
       html: `<div class="disc" style="width:${d}px;height:${d}px;box-shadow:none"><span class="plane" style="font-size:${d * 0.8}px">✈︎</span></div>` +
         `<div class="lbl air" style="left:${d}px;top:50%;transform:translateY(-50%);font-size:${fs}px">${esc(mapCode(a))}</div>` });
   }
