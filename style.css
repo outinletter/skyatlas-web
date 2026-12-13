@@ -71,10 +71,11 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
   right: 0; bottom: 0; left: 0; height: 62dvh; border-radius: 16px 16px 0 0; box-shadow: 0 -6px 24px rgba(0,0,0,.45);
   font-size: calc(15px * var(--ts) / 1.15); }
 #sheet[hidden] { display: none; }
-#sheet.full { height: calc(100dvh - var(--safe-t) - 10px); }
+#sheet.full { height: calc(100dvh - max(var(--safe-t), 24px) - 30px); }
 @media (min-width: 700px) {
-  #sheet, #sheet.full { left: auto; top: 0; height: auto; width: min(440px, 100vw); border-radius: 0; padding-top: var(--safe-t);
-    box-shadow: -6px 0 24px rgba(0,0,0,.45); }
+  /* Floating card below the iPad status-bar gradient. */
+  #sheet, #sheet.full { left: auto; top: calc(max(var(--safe-t), 24px) + 30px); right: calc(var(--safe-r) + 12px); bottom: calc(var(--safe-b) + 12px);
+    height: auto; width: min(360px, 100vw - 24px); border-radius: 16px; box-shadow: 0 6px 24px rgba(0,0,0,.45); }
 }
 .sheetbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 12px; min-height: 52px; border-bottom: 0.5px solid #38383a; }
 #sheetTitle { flex: 1; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

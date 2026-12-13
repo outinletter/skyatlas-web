@@ -94,9 +94,9 @@ const D = { airports: [], capitals: [], firs: [], terrain: [], land: [], sectorP
 
 async function loadData() {
   const j = f => fetch('data/' + f).then(r => { if (!r.ok) throw new Error(`Missing data file ${f}`); return r.json(); });
-  const [airports, capitals, fir, terrain, land, ci, cap, facts, ko, firKo, firInfo] = await Promise.all([
+  const [airports, capitals, fir, terrain, land, ci, cap, facts, ko, firKo] = await Promise.all([
     j('airports.json'), j('capitals.json'), j('fir.geojson'), j('terrain.json'), j('land.geojson'),
-    j('country_info.json'), j('capital_info.json'), j('country_facts.json'), j('ko_texts.json'), j('fir_ko.json'), j('fir_info.json')]);
+    j('country_info.json'), j('capital_info.json'), j('country_facts.json'), j('ko_texts.json'), j('fir_ko.json')]);
   D.airports = airports;
   D.icaoCC = icaoPrefixes(airports);
   const koFir = koNamer(firKo);
@@ -110,7 +110,6 @@ async function loadData() {
   D.terrain = terrain.map(t => ({ ...t, id: `${t.kind}|${t.name}|${t.lat}`, maxDelta: (t.kind === 'peak' || t.kind === 'depression' ? 1120 : 2240) / 2 ** t.z,
     isPoint: t.kind === 'peak' || t.kind === 'depression', displayName: KO && t.ko ? t.ko : t.name }));
   D.land = land.features.map(f => ({ shape: makeShape(f.geometry), capital: undefined }));
-  D.firInfo = firInfo;
   D.countryInfo = ci; D.capitalInfo = cap; D.facts = facts; D.ko = ko;
   D.loaded = true;
 }
@@ -846,28 +845,9 @@ const ICAO_AREA = { A: '서태평양 남부', B: '그린란드·아이슬란드'
   G: '서아프리카·마그레브', H: '동·북동 아프리카', K: '미국 본토', L: '남유럽·지중해', M: '중미·카리브', N: '남태평양',
   O: '중동·서남아시아', P: '북태평양·알래스카', R: '동아시아(한·일·대만·필리핀)', S: '남미', T: '카리브 동부',
   U: '러시아·구소련', V: '남아시아·동남아 대륙부', W: '동남아 해양부', Y: '호주', Z: '중국·몽골·북한' };
-/** FIRs whose area touches this one, found by testing points just around its boundary. */
-function firNeighbors(f) {
-  const found = new Map(), d = 0.08;
-  for (const r of f.shape.rings) {
-    const step = Math.max(1, Math.floor(r.length / 160));
-    for (let i = 0; i < r.length; i += step) {
-      const [x, y] = r[i];
-      for (const [dx, dy] of [[d, 0], [-d, 0], [0, d], [0, -d]]) for (const g of firsAt(y + dy, x + dx, 'country'))
-        if (g.id !== f.id && g.id !== f.parentID && g.parentID !== f.id) found.set(g.id, g);
-    }
-  }
-  return [...found.values()].sort((a, b) => a.id.localeCompare(b.id));
-}
 function firDetail(body, f) {
-  const info = D.firInfo[f.id];   // bundled in data/fir_info.json, so it works offline without any work at open time
-  const cc = info?.cc || D.icaoCC[f.id.slice(0, 2)] || D.icaoCC[f.id[0]], country = koRegion(cc);
+  const cc = D.icaoCC[f.id.slice(0, 2)] || D.icaoCC[f.id[0]], country = koRegion(cc);
   const parent = f.isSector ? D.firs.find(x => x.id === f.parentID && !x.isSector) : null;
-  const subs = D.firs.filter(x => x.isSector && x.parentID === f.id);
-  const byIcao = id => D.airports.find(a => a.icao === id), byFir = id => D.firs.find(x => x.id === id);
-  const airports = info ? info.ap.map(byIcao).filter(Boolean)
-    : D.airports.filter(a => a.large && shapeContains(f.shape, a.lon, a.lat)).sort((a, b) => (b.rt || 0) - (a.rt || 0)).slice(0, 8);
-  const neighbors = info ? info.nb.map(byFir).filter(Boolean) : firNeighbors(f);
   body.innerHTML = `<div class="group">${row('식별부호', f.id)}${f.name ? row('이름', f.name) : ''}${f.ko ? row('한국어 발음', f.ko) : ''}
     ${row('유형', f.oceanic ? '해양 FIR (Oceanic)' : f.isSector ? '섹터 (FIR 하위 구역)' : 'FIR / UIR')}
     ${country ? row('국가', `${flagEmoji(cc)} ${country}`) : ''}${ICAO_AREA[f.id[0]] ? row('ICAO 지역', `${f.id[0]} · ${ICAO_AREA[f.id[0]]}`) : ''}
@@ -886,9 +866,6 @@ function firDetail(body, f) {
     $('#fl', body).appendChild(g);
   };
   list('상위 FIR', parent ? [parent] : [], firTitle, 'fir');
-  list(`하위 섹터 (${subs.length})`, subs, firTitle, 'fir');
-  list(`인접 FIR (${neighbors.length})`, neighbors, firTitle, 'fir');
-  list('구역 내 주요 공항', airports, a => `${a.icao}${a.iata ? ' / ' + a.iata : ''} · ${a.name}`, 'airport');
 }
 function pointDetail(body, p) {
   const firs = firsAt(p.lat, p.lon), near = nearestAirports(p, 5);
