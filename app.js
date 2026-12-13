@@ -94,9 +94,9 @@ const D = { airports: [], capitals: [], firs: [], terrain: [], land: [], sectorP
 
 async function loadData() {
   const j = f => fetch('data/' + f).then(r => { if (!r.ok) throw new Error(`Missing data file ${f}`); return r.json(); });
-  const [airports, capitals, fir, terrain, land, ci, cap, facts, ko, firKo] = await Promise.all([
+  const [airports, capitals, fir, terrain, land, ci, cap, facts, ko, firKo, firInfo] = await Promise.all([
     j('airports.json'), j('capitals.json'), j('fir.geojson'), j('terrain.json'), j('land.geojson'),
-    j('country_info.json'), j('capital_info.json'), j('country_facts.json'), j('ko_texts.json'), j('fir_ko.json')]);
+    j('country_info.json'), j('capital_info.json'), j('country_facts.json'), j('ko_texts.json'), j('fir_ko.json'), j('fir_info.json')]);
   D.airports = airports;
   D.icaoCC = icaoPrefixes(airports);
   const koFir = koNamer(firKo);
@@ -110,6 +110,7 @@ async function loadData() {
   D.terrain = terrain.map(t => ({ ...t, id: `${t.kind}|${t.name}|${t.lat}`, maxDelta: (t.kind === 'peak' || t.kind === 'depression' ? 1120 : 2240) / 2 ** t.z,
     isPoint: t.kind === 'peak' || t.kind === 'depression', displayName: KO && t.ko ? t.ko : t.name }));
   D.land = land.features.map(f => ({ shape: makeShape(f.geometry), capital: undefined }));
+  D.firInfo = firInfo;
   D.countryInfo = ci; D.capitalInfo = cap; D.facts = facts; D.ko = ko;
   D.loaded = true;
 }
@@ -387,6 +388,10 @@ function iconFor(w, sc) {
 }
 
 // ---------- HUD ----------
+$('#hudFirs').onclick = e => {
+  const el = e.target.closest('.firline'), f = el && D.firs.find(x => x.id === el.dataset.id);
+  if (f) onPick('fir', f);
+};
 let userPos = null;   // {lat, lon, speed, heading}
 let centerCountry = null;
 function updateHUD() {
@@ -395,7 +400,7 @@ function updateHUD() {
   const firs = firsAt(c.lat, c.lng, level);
   const col = FIR_COLORS[S.get('fir.color')];
   $('#hudFirs').innerHTML = firs.length ? firs.slice(0, 3).map(f =>
-    `<div class="firline"><i style="background:${f.oceanic ? CYAN : col}"></i><div><b>${esc(f.id)}</b>${f.name ? `<span> (${esc(f.name)}${f.ko ? ' · ' + esc(f.ko) : ''})</span>` : ''}</div></div>`).join('')
+    `<div class="firline" data-id="${esc(f.id)}"><i style="background:${f.oceanic ? CYAN : col}"></i><div><b>${esc(f.id)}</b>${f.name ? `<span> (${esc(f.name)}${f.ko ? ' · ' + esc(f.ko) : ''})</span>` : ''}</div></div>`).join('')
     : '<div class="muted strong">FIR: none / unknown</div>';
   centerCountry = countryAt(c.lat, wrapLon(c.lng));
   $('#hudCountry').textContent = centerCountry ? `${flagEmoji(centerCountry.iso)} ${centerCountry.country} · ${centerCountry.name.replace(/\s+/g, ' ')}` : '';
@@ -855,11 +860,14 @@ function firNeighbors(f) {
   return [...found.values()].sort((a, b) => a.id.localeCompare(b.id));
 }
 function firDetail(body, f) {
-  const cc = D.icaoCC[f.id.slice(0, 2)] || D.icaoCC[f.id[0]], country = koRegion(cc);
+  const info = D.firInfo[f.id];   // bundled in data/fir_info.json, so it works offline without any work at open time
+  const cc = info?.cc || D.icaoCC[f.id.slice(0, 2)] || D.icaoCC[f.id[0]], country = koRegion(cc);
   const parent = f.isSector ? D.firs.find(x => x.id === f.parentID && !x.isSector) : null;
   const subs = D.firs.filter(x => x.isSector && x.parentID === f.id);
-  const airports = D.airports.filter(a => a.large && shapeContains(f.shape, a.lon, a.lat)).sort((a, b) => (b.rt || 0) - (a.rt || 0)).slice(0, 8);
-  const neighbors = firNeighbors(f);
+  const byIcao = id => D.airports.find(a => a.icao === id), byFir = id => D.firs.find(x => x.id === id);
+  const airports = info ? info.ap.map(byIcao).filter(Boolean)
+    : D.airports.filter(a => a.large && shapeContains(f.shape, a.lon, a.lat)).sort((a, b) => (b.rt || 0) - (a.rt || 0)).slice(0, 8);
+  const neighbors = info ? info.nb.map(byFir).filter(Boolean) : firNeighbors(f);
   body.innerHTML = `<div class="group">${row('식별부호', f.id)}${f.name ? row('이름', f.name) : ''}${f.ko ? row('한국어 발음', f.ko) : ''}
     ${row('유형', f.oceanic ? '해양 FIR (Oceanic)' : f.isSector ? '섹터 (FIR 하위 구역)' : 'FIR / UIR')}
     ${country ? row('국가', `${flagEmoji(cc)} ${country}`) : ''}${ICAO_AREA[f.id[0]] ? row('ICAO 지역', `${f.id[0]} · ${ICAO_AREA[f.id[0]]}`) : ''}
