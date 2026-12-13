@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0b1424">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="SkyAtlas">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="format-detection" content="telephone=no">
+<title>SkyAtlas</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="icon-32.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="apple-touch-icon" sizes="152x152" href="icon-152.png">
+<link rel="apple-touch-icon" sizes="167x167" href="icon-167.png">
+<link rel="apple-touch-icon" sizes="180x180" href="icon-180.png">
+<link rel="stylesheet" href="lib/leaflet.css">
+<link rel="stylesheet" href="style.css?v=1">
+</head>
+<body>
+<div id="map"></div>
+<div id="crosshair" aria-hidden="true"><span></span></div>
+<div id="flash" aria-hidden="true"></div>
+
+<div id="top">
+  <div id="hud" class="panel" aria-live="polite">
+    <div class="hudrow">
+      <div id="hudFirs"><div class="muted strong">FIR: none / unknown</div></div>
+      <div id="gps" title="GPS off">◌</div>
+    </div>
+    <div id="hudCountry"></div>
+    <div id="hudOffline" class="chip" hidden>⚠︎ Offline map</div>
+  </div>
+  <div id="tools" class="panel">
+    <button id="btnTools" class="tb" aria-label="Show tools">☰</button>
+    <div id="toolList" hidden>
+      <button class="tb" data-act="layers" aria-label="Layers">◫</button>
+      <button class="tb" data-act="search" aria-label="Search">⌕</button>
+      <button class="tb" data-act="locate" aria-label="My location">➤</button>
+      <button class="tb" data-act="bigger" aria-label="Larger text">A+</button>
+      <button class="tb" data-act="smaller" aria-label="Smaller text">A−</button>
+    </div>
+  </div>
+</div>
+
+<div id="banner" class="panel" hidden role="alert">
+  <div class="bicon">⚠︎</div>
+  <div class="btext"><div id="bTitle" class="strong"></div><div id="bDetail" class="muted"></div></div>
+  <button id="bClose" class="x" aria-label="Dismiss">✕</button>
+</div>
+
+<div id="loading" class="panel"><div class="spin"></div><div>Loading aviation data…</div></div>
+
+<div id="sheet" hidden>
+  <div class="sheetbar">
+    <button id="sheetLeft" class="link" hidden></button>
+    <div id="sheetTitle" class="strong"></div>
+    <button id="sheetDone" class="link strong">Done</button>
+  </div>
+  <div id="sheetBody"></div>
+</div>
+
+<script src="lib/leaflet.js"></script>
+<script src="app.js?v=1"></script>
+</body>
+</html>
