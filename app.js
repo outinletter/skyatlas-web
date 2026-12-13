@@ -1028,9 +1028,30 @@ function aboutSheet() {
   openSheet(tl('About', '앱 정보'), body => {
     body.innerHTML = `<div class="group"><div class="row"><span>${tl('Developer', '개발자')}</span><span class="v">BS Jeon</span></div>
       <a class="row" href="https://apps.apple.com/app/id6843771385" target="_blank" rel="noopener" style="justify-content:flex-start;gap:10px;color:inherit;text-decoration:none">
-        <img src="icon-152.png" alt="" width="32" height="32" style="border-radius:8px"><span style="flex:1">SkyAtlas Pilot<div class="sub">${tl('Get the iOS app on the App Store', 'App Store에서 iOS 앱 보기')}</div></span><span style="color:#0a84ff">›</span></a></div>`;
+        <img src="icon-152.png" alt="" width="32" height="32" style="border-radius:8px"><span style="flex:1">SkyAtlas Pilot<div class="sub">${tl('Get the iOS app on the App Store', 'App Store에서 iOS 앱 보기')}</div></span><span style="color:#0a84ff">›</span></a></div>
+      ${sec(tl('Features', '주요 기능'))}<div class="group">${FEATURES.map(([en, ko, enD, koD]) =>
+        `<div class="row col"><span class="strong">${esc(tl(en, ko))}</span><span class="sub">${esc(tl(enD, koD))}</span></div>`).join('')}</div>
+      <div class="foot">${tl('Reference only. Not for navigation or operational use.', '참고용이며 항법·운항에는 사용하지 마세요.')}</div>`;
   });
 }
+// What the app does, shown on the About page: [English title, Korean title, English text, Korean text].
+const FEATURES = [
+  ['FIR / UIR map', 'FIR / UIR 지도', 'Flight information regions worldwide, oceanic FIRs and detailed sectors. Tap a region for its identifier, country and ICAO region; the FIR you are in is highlighted.',
+    '전 세계 비행정보구역(FIR/UIR), 해양 FIR, 세부 섹터를 지도에 표시해요. 구역을 누르면 식별부호·국가·ICAO 지역을 보여 주고, 지금 있는 FIR을 강조해요.'],
+  ['FIR crossing alerts', 'FIR 통과 알림', 'While your position is tracked, alerts when you enter another FIR and warns 5, 10 or 15 minutes ahead along your track (about 50 kt or more), with sound, screen flash and haptics.',
+    '위치를 추적하는 동안 다른 FIR에 들어가면 알리고, 진행 방향을 따라 5·10·15분 전에 미리 알려 줘요(약 50kt 이상). 소리·화면 테두리 깜빡임·진동을 고를 수 있어요.'],
+  ['Capitals and countries', '수도·국가 정보', 'Capital and flag on the map, with population, government, GDP, languages, currency and more. More details fetch the latest from Wikipedia and Wikidata.',
+    '지도에 수도와 국기를 표시하고 인구·정부 형태·GDP·언어·통화 등을 보여 줘요. 자세히 보기는 위키백과·위키데이터에서 최신 정보를 가져와요.'],
+  ['Airports and weather', '공항·기상', 'International airports with ICAO/IATA codes, elevation and position, plus the latest METAR and TAF.',
+    '국제공항의 ICAO/IATA 코드·표고·위치와 최신 METAR·TAF를 보여 줘요.'],
+  ['Terrain', '지형', 'Mountain ranges, deserts, plateaus and peaks with elevation, shown as you zoom in.',
+    '산맥·사막·고원과 봉우리 표고를 줌에 맞춰 보여 줘요.'],
+  ['Search and point info', '검색·지점 정보', 'Search FIRs, airports, capitals, countries and terrain in Korean or English. Press and hold the map for the FIRs there and the nearest airports with distance and bearing.',
+    'FIR·공항·수도·국가·지형을 한국어나 영어로 검색해요. 지도를 길게 누르면 그 지점의 FIR과 가까운 공항의 거리·방위를 보여 줘요.'],
+  ['Offline', '오프라인', 'Aviation data is built in. Capital details and photos are saved weekly, and the last weather report stays available offline.',
+    '항공 데이터는 앱에 들어 있어요. 수도 자세히 보기의 글·사진은 매주 저장하고, 마지막 기상 보고도 오프라인에서 볼 수 있어요.'],
+  ['Korean / English', '한국어 / 영어', 'Switch the language of all info panels from the tools bar.', '도구 막대에서 모든 정보 화면의 언어를 바꿀 수 있어요.'],
+];
 applyLang();
 $('#bClose').onclick = () => $('#banner').hidden = true;
 
