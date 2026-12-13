@@ -549,7 +549,8 @@ function openSheet(title, render, opts = {}) {
 // A tap anywhere outside the panel closes it (map markers and the top bar open their own panels instead).
 document.addEventListener('click', e => {
   if (!sheet.stack.length || !S.get('disclaimerAccepted') || Date.now() - sheet.openedAt < 400) return;
-  if (e.target.closest('#sheet, #top, .leaflet-marker-icon')) return;
+  // A button inside the panel that redraws it is already gone from the page when this runs, so it counts as inside.
+  if (!e.target.isConnected || e.target.closest('#sheet, #top, .leaflet-marker-icon')) return;
   closeSheet();
 });
 function drawSheet() {
