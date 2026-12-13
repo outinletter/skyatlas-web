@@ -24,7 +24,8 @@ const PALETTES = {
   slate: { ocean: '#1a2b45', land: '#3d4d61', border: 'rgba(166,184,204,.9)', light: false },
   light: { ocean: '#ccE3f5', land: '#f0ede0', border: 'rgba(140,148,153,.9)', light: true },
 };
-const KO = (navigator.language || '').toLowerCase().startsWith('ko');
+let KO = (localStorage.getItem('lang') || navigator.language || '').toLowerCase().startsWith('ko');
+const tl = (en, ko) => KO ? ko : en;
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmtInt = n => Number(n).toLocaleString('en-US');
@@ -401,9 +402,9 @@ function updateHUD() {
   const col = FIR_COLORS[S.get('fir.color')];
   $('#hudFirs').innerHTML = firs.length ? firs.slice(0, 3).map(f =>
     `<div class="firline" data-id="${esc(f.id)}"><i style="background:${f.oceanic ? CYAN : col}"></i><div><b>${esc(f.id)}</b>${firName(f) ? `<span> ${esc(firName(f))}</span>` : ''}</div></div>`).join('')
-    : '<div class="muted strong">FIR: none / unknown</div>';
+    : `<div class="muted strong">${tl('FIR: none / unknown', 'FIR: 없음 / 미상')}</div>`;
   centerCountry = countryAt(c.lat, wrapLon(c.lng));
-  $('#hudCountry').textContent = centerCountry ? `${flagEmoji(centerCountry.iso)} ${centerCountry.country} · ${centerCountry.name.replace(/\s+/g, ' ')}` : '';
+  $('#hudCountry').textContent = centerCountry ? `${flagEmoji(centerCountry.iso)} ${regionName(centerCountry.iso) || centerCountry.country} · ${centerCountry.name.replace(/\s+/g, ' ')}` : '';
   const p = userPos || { lat: c.lat, lon: c.lng };
   const regions = firsAt(p.lat, p.lon, level);
   if (regions.map(r => r.id).join() !== highlightFIRs.map(r => r.id).join()) { highlightFIRs = regions; syncHighlight(); }
@@ -585,7 +586,7 @@ function pick(kind, item, opts) {
   else if (kind === 'capital') openSheet(item.name.replace(/\s+/g, ' '), b => capitalDetail(b, item), { push });
   else if (kind === 'fir') openSheet('FIR ' + item.id, b => firDetail(b, item), { push });
   else if (kind === 'terrain') openSheet(item.displayName, b => terrainDetail(b, item), { push });
-  else if (kind === 'point') openSheet('Point info', b => pointDetail(b, item), { push });
+  else if (kind === 'point') openSheet(tl('Point info', '지점 정보'), b => pointDetail(b, item), { push });
 }
 /** Center on a point with a given latitude span (degrees), like the app's focus requests. */
 function flyTo(lat, lon, delta) {
@@ -605,7 +606,7 @@ async function fetchWx(icao) {
     try {
       const r = await fetch(`https://aviationweather.gov/api/data/${kind}?ids=${encodeURIComponent(icao)}&format=json`, { signal: ctl.signal, cache: 'no-store' });
       if (r.status === 204) return [];
-      if (!r.ok) throw Object.assign(new Error(`Weather service error (${r.status}). Try again later.`), { server: true });
+      if (!r.ok) throw Object.assign(new Error(tl(`Weather service error (${r.status}). Try again later.`, `기상 서비스 오류(${r.status}). 잠시 후 다시 시도해 주세요.`)), { server: true });
       const txt = await r.text();
       try { return JSON.parse(txt) || []; } catch { return []; }
     } finally { clearTimeout(t); }
@@ -620,7 +621,7 @@ async function fetchWx(icao) {
     if (e.server) throw e;
     const saved = localStorage.getItem(WX_KEY(icao));
     if (saved) return { ...JSON.parse(saved), fromCache: true };
-    throw new Error(navigator.onLine ? 'Could not reach the weather service. Try again later.' : 'No internet connection. Weather needs a network.');
+    throw new Error(navigator.onLine ? tl('Could not reach the weather service. Try again later.', '기상 서비스에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.') : tl('No internet connection. Weather needs a network.', '인터넷 연결이 없어요. 기상 정보는 네트워크가 필요해요.'));
   }
 }
 const isStale = r => r.fromCache || Date.now() - (r.obsTime || r.fetchedAt) > 30 * 60e3;
@@ -636,25 +637,25 @@ function airportDetail(body, a) {
       <div style="display:flex;align-items:baseline;gap:10px"><div class="big" style="flex:1">${esc(head)}</div><div class="flag">${flagEmoji(a.cc)}</div></div>
       ${elev ? `<div class="sub" style="font-size:1.15em;font-weight:500">${elev}</div>` : ''}
       <div class="strong" style="margin-top:4px">${esc(a.name)}</div>
-      <div class="sub">${esc([a.city, a.country].filter(Boolean).join(', '))}</div></div>
-      ${row('Position', fmtPos(a.lat, a.lon))}</div>
-    ${sec('Weather (METAR / TAF)')}<div class="group" id="wx"></div>
-    <div class="foot">Reference only. Not for operational use.</div>`;
+      <div class="sub">${esc([a.city, KO ? regionName(a.cc) || a.country : a.country].filter(Boolean).join(', '))}</div></div>
+      ${row(tl('Position', '위치'), fmtPos(a.lat, a.lon))}</div>
+    ${sec(tl('Weather (METAR / TAF)', '기상 (METAR / TAF)'))}<div class="group" id="wx"></div>
+    <div class="foot">${tl('Reference only. Not for operational use.', '참고용입니다. 운항에 사용하지 마세요.')}</div>`;
   const box = $('#wx', body);
   const render = state => {
-    if (state.loading) { box.innerHTML = '<div class="row" style="justify-content:flex-start"><div class="spin" style="width:18px;height:18px;border-width:2px"></div><span class="sub">Loading…</span></div>'; return; }
+    if (state.loading) { box.innerHTML = '<div class="row" style="justify-content:flex-start"><div class="spin" style="width:18px;height:18px;border-width:2px"></div><span class="sub">' + tl('Loading…', '불러오는 중…') + '</span></div>'; return; }
     if (state.error) {
-      box.innerHTML = `<div class="txt"><div class="sub">⚠︎ ${esc(state.error)}</div><button class="pill" style="margin-top:8px">Try again</button></div>`;
+      box.innerHTML = `<div class="txt"><div class="sub">⚠︎ ${esc(state.error)}</div><button class="pill" style="margin-top:8px">${tl('Try again', '다시 시도')}</button></div>`;
       $('button', box).onclick = () => load(true); return;
     }
     const r = state.r, stale = isStale(r);
     let h = '';
-    if (r.fromCache) h += `<div class="txt"><div class="oldwx">⚠︎ OLD WEATHER — NOT CURRENT<div style="font-weight:500;font-size:.85em">Offline. Saved ${age(r.fetchedAt)} ago (${new Date(r.fetchedAt).toLocaleString()}). Conditions have likely changed.</div></div></div>`;
-    if (stale && !r.fromCache) h += '<div class="txt stale">⏱ Observation is over 30 minutes old.</div>';
-    if (!r.metar && !r.taf) h += '<div class="txt sub">No report available for this airport.</div>';
+    if (r.fromCache) h += `<div class="txt"><div class="oldwx">⚠︎ ${tl('OLD WEATHER — NOT CURRENT', '지난 기상 — 현재 아님')}<div style="font-weight:500;font-size:.85em">${tl(`Offline. Saved ${age(r.fetchedAt)} ago (${new Date(r.fetchedAt).toLocaleString()}). Conditions have likely changed.`, `오프라인. ${age(r.fetchedAt)} 전(${new Date(r.fetchedAt).toLocaleString('ko-KR')}) 저장본이에요. 지금은 달라졌을 수 있어요.`)}</div></div></div>`;
+    if (stale && !r.fromCache) h += `<div class="txt stale">⏱ ${tl('Observation is over 30 minutes old.', '관측한 지 30분이 넘었어요.')}</div>`;
+    if (!r.metar && !r.taf) h += `<div class="txt sub">${tl('No report available for this airport.', '이 공항의 보고가 없어요.')}</div>`;
     if (r.metar) h += `<div class="txt">${r.category ? `<span class="cat" style="background:${stale ? '#8e8e93' : (CAT_COLORS[r.category] || '#8e8e93')}">${esc(r.category)}${stale ? ' · OLD' : ''}</span>` : ''}<div class="raw ${stale ? 'dim' : ''}" style="margin-top:4px">${esc(r.metar)}</div></div>`;
     if (r.taf) h += `<div class="txt" style="border-top:.5px solid #3a3a3c"><div class="raw ${stale ? 'dim' : ''}">${esc(r.taf)}</div></div>`;
-    h += `<div class="row"><span class="sub">Updated ${new Date(r.fetchedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} (${age(r.fetchedAt)} ago)</span><button class="pill">↻ Refresh</button></div>`;
+    h += `<div class="row"><span class="sub">${tl('Updated', '업데이트')} ${new Date(r.fetchedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} (${age(r.fetchedAt)} ${tl('ago', '전')})</span><button class="pill">↻ ${tl('Refresh', '새로고침')}</button></div>`;
     box.innerHTML = h;
     $('.row button', box).onclick = () => load(true);
   };
@@ -678,20 +679,17 @@ function shortCountrySummary(text) {
   return out;
 }
 const cap1 = s => s.replace(/\b\w/g, c => c.toUpperCase());
-let showKorean = true;
 function capitalDetail(body, c) {
   const ci = D.countryInfo[c.country], capInfo = D.capitalInfo[c.id], f = D.facts[c.iso];
   const countryText = ci ? shortCountrySummary(ci.summary) : null;
   const curFirst = v => v.split('; ')[0];
-  const sources = [countryText, capInfo?.summary, f?.gov, f?.head, f?.hog, f?.lang, f?.cur && curFirst(f.cur)].filter(Boolean);
-  const hasKo = sources.length && sources.every(t => D.ko[t]);
   const draw = () => {
-    const ko = hasKo && showKorean;
+    const ko = KO;
     const L2 = (en, k) => ko ? k : en;
     const shown = t => ko ? (D.ko[t] || t) : t;
     const name = c.name.replace(/\s+/g, ' ');
     let h = `<div class="group"><div class="row" style="justify-content:flex-start"><div class="flag" style="font-size:3.2em">${flagEmoji(c.iso)}</div>
-      <div><div class="strong">${esc(c.country)}</div><div class="sub">${esc(L2('Capital: ', '수도: ') + name)}</div></div></div>
+      <div><div class="strong">${esc(ko ? regionName(c.iso) || c.country : c.country)}</div><div class="sub">${esc(L2('Capital: ', '수도: ') + name)}</div></div></div>
       ${c.pop > 0 ? row(L2('Capital population', '수도 인구'), fmtInt(c.pop)) : ''}</div>`;
     if (f) {
       h += sec(L2('Key facts (latest data)', '주요 정보 (최신)')) + '<div class="group">';
@@ -714,9 +712,7 @@ function capitalDetail(body, c) {
     h += wiki(L2('About the country', '국가 소개'), ci, countryText);
     h += wiki(L2('About the capital', '수도 소개'), capInfo);
     h += `<div style="margin-top:12px"><button class="primary" id="more">${ko ? '자세히 보기 (최신 정보)' : 'More details (latest)'}</button></div>`;
-    if (hasKo) h = `<div style="display:flex;justify-content:flex-end;margin-bottom:8px"><button class="pill" id="lang">${ko ? 'English' : '한국어로 보기'}</button></div>` + h;
     body.innerHTML = h;
-    if (hasKo) $('#lang', body).onclick = () => { showKorean = !showKorean; draw(); };
     $('#more', body).onclick = () => openSheet(c.name.replace(/\s+/g, ' ') + (ko ? ' 자세히' : ' details'), b => capitalMore(b, c), { push: true });
   };
   draw();
@@ -750,36 +746,39 @@ async function fetchCapitalMore(c) {
   const ids = [hog, tz].filter(Boolean).map(x => x.mainsnak.datavalue.value.id);
   const labels = ids.length ? (await getJSON(`${WD}&ids=${ids.join('|')}&props=labels&languages=ko|en`)).entities : {};
   const label = x => { const e = x && labels[x.mainsnak.datavalue.value.id]; return e ? (e.labels.ko || e.labels.en)?.value || '' : ''; };
+  const labelEn = x => { const e = x && labels[x.mainsnak.datavalue.value.id]; return e ? (e.labels.en || e.labels.ko)?.value || '' : ''; };
   const koTitle = ent?.sitelinks?.kowiki?.title;
   const ko = koTitle ? await wikiSummary('ko', koTitle).catch(() => null) : null;
   return {
-    text: ko?.extract || en.extract || '', textKo: !!ko?.extract,
+    text: ko?.extract || en.extract || '', textKo: !!ko?.extract, textEn: en.extract || '',
+    urlEn: en.content_urls?.mobile?.page || en.content_urls?.desktop?.page || url, revisedEn: en.timestamp || null,
     url: (ko || en).content_urls?.mobile?.page || (ko || en).content_urls?.desktop?.page || url,
     revised: (ko || en).timestamp || null, thumb: en.thumbnail?.source || null,
     pop: amount(pop), popYear: pop ? when(pop).slice(1, 5) : '', area: amount(latest('P2046'), 'Q712226'),
-    elev: amount(latest('P2044'), 'Q11573'), hog: label(hog), tz: label(tz), web: web?.mainsnak.datavalue.value || '',
+    elev: amount(latest('P2044'), 'Q11573'), hog: label(hog), tz: label(tz), hogEn: labelEn(hog), tzEn: labelEn(tz), web: web?.mainsnak.datavalue.value || '',
     fetchedAt: Date.now(),
   };
 }
 function capitalMore(body, c) {
   const render = state => {
-    if (state.loading) { body.innerHTML = '<div class="group"><div class="row" style="justify-content:flex-start"><div class="spin" style="width:18px;height:18px;border-width:2px"></div><span class="sub">최신 정보를 가져오는 중…</span></div></div>'; return; }
+    if (state.loading) { body.innerHTML = '<div class="group"><div class="row" style="justify-content:flex-start"><div class="spin" style="width:18px;height:18px;border-width:2px"></div><span class="sub">' + tl('Fetching the latest details…', '최신 정보를 가져오는 중…') + '</span></div></div>'; return; }
     if (state.error) {
-      body.innerHTML = `<div class="group"><div class="txt"><div class="sub">⚠︎ ${esc(state.error)}</div><button class="pill" style="margin-top:8px">다시 시도</button></div></div>`;
+      body.innerHTML = `<div class="group"><div class="txt"><div class="sub">⚠︎ ${esc(state.error)}</div><button class="pill" style="margin-top:8px">${tl('Try again', '다시 시도')}</button></div></div>`;
       $('button', body).onclick = () => load(true); return;
     }
-    const m = state.m;
-    const date = t => t ? new Date(t).toLocaleDateString('ko-KR') : '';
+    const m0 = state.m, en = !KO && m0.textEn;
+    const m = en ? { ...m0, text: m0.textEn, textKo: false, url: m0.urlEn || m0.url, revised: m0.revisedEn, hog: m0.hogEn || m0.hog, tz: m0.tzEn || m0.tz } : m0;
+    const date = t => t ? new Date(t).toLocaleDateString(KO ? 'ko-KR' : 'en-US') : '';
     body.innerHTML = `${m.thumb ? `<img src="${esc(m.thumb)}" alt="" style="width:100%;max-height:240px;object-fit:cover;border-radius:12px;margin-bottom:10px">` : ''}
-      ${sec('최신 정보 (위키데이터)')}<div class="group">
-        ${m.pop ? row('도시 인구' + (m.popYear ? ` (${m.popYear})` : ''), fmtInt(m.pop)) : ''}
-        ${m.area ? row('면적', `${fmtInt(Math.round(m.area))} km²`) : ''}${m.elev != null ? row('해발 고도', `${fmtInt(Math.round(m.elev))} m`) : ''}
-        ${m.hog ? row('시장·행정 수반', m.hog) : ''}${m.tz ? row('시간대', m.tz) : ''}
-        ${m.web ? `<div class="row"><span>공식 웹사이트</span><a class="v" href="${esc(m.web)}" target="_blank" rel="noopener" style="color:#0a84ff">${esc(m.web.replace(/^https?:\/\//, '').replace(/\/$/, ''))}</a></div>` : ''}</div>
-      ${m.text ? sec(m.textKo ? '도시 소개 (한국어 위키백과)' : '도시 소개 (영어 위키백과)') + `<div class="group"><div class="txt">${esc(m.text)}</div>
-        <div class="row"><a href="${esc(m.url)}" target="_blank" rel="noopener" class="sub" style="color:#0a84ff">출처: 위키백과 (CC BY-SA)${m.revised ? ` · ${date(m.revised)} 수정본` : ''}</a></div></div>` : ''}
-      <div class="row"><span class="sub">${m.fromCache ? '⚠︎ 오프라인: 저장된 정보 · ' : ''}${date(m.fetchedAt)} 가져옴</span><button class="pill">↻ 새로고침</button></div>
-      <div class="foot">위키백과·위키데이터의 공개 정보이며 실시간 검증된 자료는 아닙니다.</div>`;
+      ${sec(tl('Latest data (Wikidata)', '최신 정보 (위키데이터)'))}<div class="group">
+        ${m.pop ? row(tl('City population', '도시 인구') + (m.popYear ? ` (${m.popYear})` : ''), fmtInt(m.pop)) : ''}
+        ${m.area ? row(tl('Area', '면적'), `${fmtInt(Math.round(m.area))} km²`) : ''}${m.elev != null ? row(tl('Elevation', '해발 고도'), `${fmtInt(Math.round(m.elev))} m`) : ''}
+        ${m.hog ? row(tl('Mayor / head', '시장·행정 수반'), m.hog) : ''}${m.tz ? row(tl('Time zone', '시간대'), m.tz) : ''}
+        ${m.web ? `<div class="row"><span>${tl('Official website', '공식 웹사이트')}</span><a class="v" href="${esc(m.web)}" target="_blank" rel="noopener" style="color:#0a84ff">${esc(m.web.replace(/^https?:\/\//, '').replace(/\/$/, ''))}</a></div>` : ''}</div>
+      ${m.text ? sec(KO ? (m.textKo ? '도시 소개 (한국어 위키백과)' : '도시 소개 (영어 위키백과)') : 'About the city (Wikipedia)') + `<div class="group"><div class="txt">${esc(m.text)}</div>
+        <div class="row"><a href="${esc(m.url)}" target="_blank" rel="noopener" class="sub" style="color:#0a84ff">${tl('Source: Wikipedia (CC BY-SA)', '출처: 위키백과 (CC BY-SA)')}${m.revised ? ` · ${tl(`revised ${date(m.revised)}`, `${date(m.revised)} 수정본`)}` : ''}</a></div></div>` : ''}
+      <div class="row"><span class="sub">${m.fromCache ? tl('⚠︎ Offline: saved copy · ', '⚠︎ 오프라인: 저장된 정보 · ') : ''}${tl(`fetched ${date(m.fetchedAt)}`, `${date(m.fetchedAt)} 가져옴`)}</span><button class="pill">↻ ${tl('Refresh', '새로고침')}</button></div>
+      <div class="foot">${tl('Public information from Wikipedia and Wikidata, not verified in real time.', '위키백과·위키데이터의 공개 정보이며 실시간 검증된 자료는 아닙니다.')}</div>`;
     $('.row > button.pill', body).onclick = () => load(true);
   };
   const load = async force => {
@@ -793,7 +792,7 @@ function capitalMore(body, c) {
       render({ m });
     } catch (e) {
       if (m0) render({ m: { ...m0, fromCache: true } });
-      else render({ error: navigator.onLine ? '최신 정보를 가져오지 못했어요. 잠시 후 다시 시도해 주세요.' : '인터넷 연결이 없어요. 자세히 보기는 네트워크가 필요해요.' });
+      else render({ error: navigator.onLine ? tl('Could not fetch the latest details. Try again later.', '최신 정보를 가져오지 못했어요. 잠시 후 다시 시도해 주세요.') : tl('No internet connection. More details need a network.', '인터넷 연결이 없어요. 자세히 보기는 네트워크가 필요해요.') });
     }
   };
   load(false);
@@ -839,29 +838,36 @@ function moreAllText() {
 function moreAllProgress() { const el = document.getElementById('moreAll'); if (el) el.textContent = moreAllText(); }
 const KIND_NAMES = { range: 'Mountain range', desert: 'Desert', plateau: 'Plateau', plain: 'Plain / basin / valley',
   coast: 'Peninsula / cape', peak: 'Peak', depression: 'Depression' };
+const KIND_NAMES_KO = { range: '산맥', desert: '사막', plateau: '고원', plain: '평야 / 분지 / 계곡', coast: '반도 / 곶', peak: '산봉우리', depression: '저지대' };
 function terrainDetail(body, t) {
-  body.innerHTML = `<div class="group">${row('Name', t.name)}${t.ko ? row('한국어', t.ko) : ''}${row('Type', KIND_NAMES[t.kind] || t.kind)}
-    ${t.elev != null ? row(t.kind === 'peak' ? 'Elevation' : 'Elevation (below sea level)', `${fmtInt(Math.round(t.elev / 0.3048))} ft / ${fmtInt(t.elev)} m`) : ''}
-    ${row('Position', fmtPos(t.lat, t.lon))}</div>
-    <div class="foot">${t.isPoint ? 'Elevations are approximate (Natural Earth). Use official charts for obstacle and terrain clearance.'
-      : 'Area names mark an approximate center point, not an exact boundary.'}</div>`;
+  body.innerHTML = `<div class="group">${row(tl('Name', '이름'), KO && t.ko ? `${t.ko} (${t.name})` : t.name)}${row(tl('Type', '유형'), (KO ? KIND_NAMES_KO : KIND_NAMES)[t.kind] || t.kind)}
+    ${t.elev != null ? row(t.kind === 'peak' ? tl('Elevation', '고도') : tl('Elevation (below sea level)', '고도 (해수면 아래)'), `${fmtInt(Math.round(t.elev / 0.3048))} ft / ${fmtInt(t.elev)} m`) : ''}
+    ${row(tl('Position', '위치'), fmtPos(t.lat, t.lon))}</div>
+    <div class="foot">${t.isPoint ? tl('Elevations are approximate (Natural Earth). Use official charts for obstacle and terrain clearance.', '고도는 근사치입니다(Natural Earth). 장애물·지형 회피에는 공식 차트를 사용하세요.')
+      : tl('Area names mark an approximate center point, not an exact boundary.', '지역 이름은 대략적인 중심점이며 정확한 경계가 아닙니다.')}</div>`;
 }
 const REGION_KO = new Intl.DisplayNames(['ko'], { type: 'region' });
 const koRegion = iso => { try { return iso ? REGION_KO.of(iso) : ''; } catch { return ''; } };
+const REGION_EN = new Intl.DisplayNames(['en'], { type: 'region' });
+const regionName = iso => { try { return iso ? (KO ? REGION_KO : REGION_EN).of(iso) : ''; } catch { return ''; } };
 // ICAO location-indicator regions by first letter.
 const ICAO_AREA = { A: '서태평양 남부', B: '그린란드·아이슬란드', C: '캐나다', D: '서아프리카', E: '북유럽', F: '중남부 아프리카',
   G: '서아프리카·마그레브', H: '동·북동 아프리카', K: '미국 본토', L: '남유럽·지중해', M: '중미·카리브', N: '남태평양',
   O: '중동·서남아시아', P: '북태평양·알래스카', R: '동아시아(한·일·대만·필리핀)', S: '남미', T: '카리브 동부',
   U: '러시아·구소련', V: '남아시아·동남아 대륙부', W: '동남아 해양부', Y: '호주', Z: '중국·몽골·북한' };
+const ICAO_AREA_EN = { A: 'Southwest Pacific', B: 'Greenland / Iceland', C: 'Canada', D: 'West Africa', E: 'Northern Europe', F: 'Central / southern Africa',
+  G: 'West Africa / Maghreb', H: 'East / northeast Africa', K: 'Contiguous US', L: 'Southern Europe / Mediterranean', M: 'Central America / Caribbean', N: 'South Pacific',
+  O: 'Middle East / southwest Asia', P: 'North Pacific / Alaska', R: 'East Asia (Korea, Japan, Taiwan, Philippines)', S: 'South America', T: 'Eastern Caribbean',
+  U: 'Russia / former USSR', V: 'South Asia / mainland Southeast Asia', W: 'Maritime Southeast Asia', Y: 'Australia', Z: 'China / Mongolia / North Korea' };
 function firDetail(body, f) {
-  const cc = D.icaoCC[f.id.slice(0, 2)] || D.icaoCC[f.id[0]], country = koRegion(cc);
+  const cc = D.icaoCC[f.id.slice(0, 2)] || D.icaoCC[f.id[0]], country = regionName(cc), area = (KO ? ICAO_AREA : ICAO_AREA_EN)[f.id[0]];
   const parent = f.isSector ? D.firs.find(x => x.id === f.parentID && !x.isSector) : null;
-  body.innerHTML = `<div class="group">${row('식별부호', f.id)}${firName(f) ? row('이름', firName(f)) : ''}
-    ${row('유형', f.oceanic ? '해양 FIR (Oceanic)' : f.isSector ? '섹터 (FIR 하위 구역)' : 'FIR / UIR')}
-    ${country ? row('국가', `${flagEmoji(cc)} ${country}`) : ''}${ICAO_AREA[f.id[0]] ? row('ICAO 지역', `${f.id[0]} · ${ICAO_AREA[f.id[0]]}`) : ''}
-    ${row('중심 위치', fmtPos(f.lat, f.lon))}</div>
+  body.innerHTML = `<div class="group">${row(tl('Identifier', '식별부호'), f.id)}${firName(f) ? row(tl('Name', '이름'), firName(f)) : ''}
+    ${row(tl('Type', '유형'), f.oceanic ? tl('Oceanic FIR', '해양 FIR (Oceanic)') : f.isSector ? tl('Sector (part of a FIR)', '섹터 (FIR 하위 구역)') : 'FIR / UIR')}
+    ${country ? row(tl('Country', '국가'), `${flagEmoji(cc)} ${country}`) : ''}${area ? row(tl('ICAO region', 'ICAO 지역'), `${f.id[0]} · ${area}`) : ''}
+    ${row(tl('Center', '중심 위치'), fmtPos(f.lat, f.lon))}</div>
     <div id="fl"></div>
-    <div class="foot">경계는 커뮤니티 데이터(VATSIM) 기준의 근사치입니다. 비행 계획에는 반드시 공식 AIP와 차트를 사용하세요.</div>`;
+    <div class="foot">${tl('Boundaries are approximate, from community data (VATSIM). Always use the official AIP and charts for flight planning.', '경계는 커뮤니티 데이터(VATSIM) 기준의 근사치입니다. 비행 계획에는 반드시 공식 AIP와 차트를 사용하세요.')}</div>`;
   const list = (title, items, label, kind) => {
     if (!items.length) return;
     $('#fl', body).insertAdjacentHTML('beforeend', sec(title));
@@ -873,22 +879,22 @@ function firDetail(body, f) {
     }
     $('#fl', body).appendChild(g);
   };
-  list('상위 FIR', parent ? [parent] : [], firTitle, 'fir');
+  list(tl('Parent FIR', '상위 FIR'), parent ? [parent] : [], firTitle, 'fir');
 }
 function pointDetail(body, p) {
   const firs = firsAt(p.lat, p.lon), near = nearestAirports(p, 5);
-  body.innerHTML = `<div class="group">${row('Position', fmtPos(p.lat, p.lon))}${row('Decimal', `${p.lat.toFixed(4)}, ${p.lon.toFixed(4)}`)}</div>
-    ${sec('FIR / UIR here')}<div class="group" id="pf">${firs.length ? '' : '<div class="row sub">None / unknown</div>'}</div>
-    ${sec('Nearest airports')}<div class="group" id="pa"></div>`;
+  body.innerHTML = `<div class="group">${row(tl('Position', '위치'), fmtPos(p.lat, p.lon))}${row(tl('Decimal', '십진수'), `${p.lat.toFixed(4)}, ${p.lon.toFixed(4)}`)}</div>
+    ${sec(tl('FIR / UIR here', '이 지점의 FIR / UIR'))}<div class="group" id="pf">${firs.length ? '' : `<div class="row sub">${tl('None / unknown', '없음 / 미상')}</div>`}</div>
+    ${sec(tl('Nearest airports', '가까운 공항'))}<div class="group" id="pa"></div>`;
   for (const f of firs) {
     const b = document.createElement('button'); b.className = 'row btn';
-    b.textContent = firTitle(f) + (f.oceanic ? '  (oceanic)' : '');
+    b.textContent = firTitle(f) + (f.oceanic ? tl('  (oceanic)', '  (해양)') : '');
     b.onclick = () => onPick('fir', f, { push: true });
     $('#pf', body).appendChild(b);
   }
   for (const { a, nm } of near) {
     const b = document.createElement('button'); b.className = 'row btn col';
-    b.innerHTML = `<span>${esc(a.icao)} · ${esc(a.name)}</span><span class="sub">${Math.round(nm)} NM · ${String(bearing(p, a)).padStart(3, '0')}° true</span>`;
+    b.innerHTML = `<span>${esc(a.icao)} · ${esc(a.name)}</span><span class="sub">${Math.round(nm)} NM · ${String(bearing(p, a)).padStart(3, '0')}° ${tl('true', '진방위')}</span>`;
     b.onclick = () => onPick('airport', a, { push: true });
     $('#pa', body).appendChild(b);
   }
@@ -996,6 +1002,11 @@ $('#toolList').onclick = e => {
   if (act === 'layers') layersSheet();
   if (act === 'search') searchSheet();
   if (act === 'locate') locate();
+  if (act === 'lang') {
+    KO = !KO; localStorage.setItem('lang', KO ? 'ko' : 'en');
+    for (const t of D.terrain || []) t.displayName = KO && t.ko ? t.ko : t.name;
+    applyLang(); refreshMarkers(); updateHUD(); drawSheet();
+  }
   if (act === 'bigger' || act === 'smaller') {
     S.set('textIndex', Math.max(0, Math.min(6, S.get('textIndex') + (act === 'bigger' ? 1 : -1))));
     applyText(); refreshMarkers();
@@ -1007,6 +1018,8 @@ function applyText() {
   $('[data-act=bigger]').disabled = i >= 6;
   $('[data-act=smaller]').disabled = i <= 0;
 }
+function applyLang() { $('[data-act=lang]').textContent = KO ? '한' : 'EN'; }
+applyLang();
 $('#bClose').onclick = () => $('#banner').hidden = true;
 
 function applyAll() { applyBase(); syncFIRs(); refreshMarkers(); updateHUD(); }
