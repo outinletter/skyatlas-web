@@ -17,7 +17,7 @@
 <link rel="apple-touch-icon" sizes="167x167" href="icon-167.png">
 <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png">
 <link rel="stylesheet" href="lib/leaflet.css">
-<link rel="stylesheet" href="style.css?v=12">
+<link rel="stylesheet" href="style.css?v=13">
 </head>
 <body>
 <div id="map"></div>
@@ -34,14 +34,15 @@
     <div id="hudOffline" class="chip" hidden>⚠︎ Offline map</div>
   </div>
   <div id="tools" class="panel">
-    <button id="btnTools" class="tb" aria-label="Show tools">☰</button>
+    <button id="btnTools" class="tb" aria-label="Show tools"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
     <div id="toolList" hidden>
-      <button class="tb" data-act="layers" aria-label="Layers">◫</button>
-      <button class="tb" data-act="search" aria-label="Search">⌕</button>
-      <button class="tb" data-act="locate" aria-label="My location">➤</button>
-      <button class="tb txt" data-act="bigger" aria-label="Larger text">A+</button>
-      <button class="tb txt" data-act="smaller" aria-label="Smaller text">A−</button>
-      <button class="tb txt" data-act="lang" aria-label="한국어 / English">EN</button>
+      <button class="tb" data-act="layers" aria-label="Layers"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 7l10 5 10-5-10-5z"/><path d="m2 12 10 5 10-5"/><path d="m2 17 10 5 10-5"/></svg></button>
+      <button class="tb" data-act="search" aria-label="Search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.8-4.8"/></svg></button>
+      <button class="tb" data-act="locate" aria-label="My location"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11 21 3l-8 18-2-8-8-2z"/></svg></button>
+      <button class="tb" data-act="bigger" aria-label="Larger text"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><text x="1.5" y="19.5" font-size="17" font-weight="700" fill="currentColor" stroke="none" font-family="-apple-system,BlinkMacSystemFont,system-ui,sans-serif">A</text><path d="M19 3.5v6M16 6.5h6"/></svg></button>
+      <button class="tb" data-act="smaller" aria-label="Smaller text"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><text x="1.5" y="19.5" font-size="17" font-weight="700" fill="currentColor" stroke="none" font-family="-apple-system,BlinkMacSystemFont,system-ui,sans-serif">A</text><path d="M16 6.5h6"/></svg></button>
+      <button class="tb" data-act="lang" aria-label="한국어 / English">EN</button>
+      <button class="tb" data-act="about" aria-label="App Store"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><path d="M9 16.5 13.5 8.5M15 16.5 10.5 8.5M7.5 14h9"/></svg></button>
     </div>
   </div>
 </div>
@@ -64,6 +65,6 @@
 </div>
 
 <script src="lib/leaflet.js"></script>
-<script src="app.js?v=12"></script>
+<script src="app.js?v=13"></script>
 </body>
 </html>
