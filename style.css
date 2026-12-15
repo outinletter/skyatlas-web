@@ -41,8 +41,12 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .firline i { width: 10px; height: 10px; border-radius: 50%; flex: none; display: inline-block; }
 .firline b { font-size: 17px; font-weight: 800; }
 .firline span { font-size: 14px; font-weight: 600; color: rgba(255,255,255,.85); }
-#gps { width: 28px; height: 28px; display: grid; place-items: center; font-size: 17px; font-weight: 700; color: #8e8e93; }
+/* Location button in the FIR box: grey off, orange searching, green receiving, filled while following */
+#gps { width: 44px; height: 44px; margin: -8px -10px -8px 0; flex: none; display: grid; place-items: center; color: #8e8e93; }
+#gps svg { width: 22px; height: 22px; display: block; }
 #gps.on { color: #34c759; } #gps.wait { color: #ff9500; }
+#gps.follow svg { fill: currentColor; }
+#gps:active { opacity: .6; }
 #hudCountry { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #hudCountry:empty { display: none; }
 .chip { align-self: flex-start; font-size: 12px; font-weight: 700; padding: 3px 8px; border-radius: 999px; background: rgba(255,255,255,.18); }
@@ -79,7 +83,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 @media (min-width: 700px) {
   /* Floating card below the iPad status-bar gradient. */
   #sheet, #sheet.full { left: auto; top: calc(max(var(--safe-t), 24px) + 30px); right: calc(var(--safe-r) + 12px); bottom: calc(var(--safe-b) + 12px);
-    height: auto; width: min(360px, 100vw - 24px); border-radius: 16px; box-shadow: 0 6px 24px rgba(0,0,0,.45); }
+    height: auto; width: min(300px, 100vw - 24px); border-radius: 16px; box-shadow: 0 6px 24px rgba(0,0,0,.45); }
 }
 .sheetbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 12px; min-height: 52px; border-bottom: 0.5px solid #38383a; }
 #sheetTitle { flex: 1; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
