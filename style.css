@@ -31,7 +31,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 #flash { position: fixed; inset: 0; border: 16px solid #ff9500; opacity: 0; pointer-events: none; z-index: 900; transition: opacity .2s ease-in-out; }
 #flash.on { opacity: 1; }
 
-#top { position: fixed; z-index: 600; top: calc(max(var(--safe-t), 24px) + 30px);   /* below the iPad status-bar gradient */ left: calc(var(--safe-l) + 12px); right: calc(var(--safe-r) + 12px);
+#top { position: fixed; z-index: 600; top: calc(var(--safe-t) + 8px); left: calc(var(--safe-l) + 12px); right: calc(var(--safe-r) + 12px);
   display: flex; gap: 10px; align-items: flex-start; pointer-events: none; }
 #top > * { pointer-events: auto; }
 #hud { flex: 0 1 460px; min-width: 0; border-radius: 20px; padding: 10px 14px; display: flex; flex-direction: column; gap: 6px; margin-right: auto; }
@@ -52,7 +52,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .chip { align-self: flex-start; font-size: 12px; font-weight: 700; padding: 3px 8px; border-radius: 999px; background: rgba(255,255,255,.18); }
 .chip[hidden] { display: none; }
 
-#tools { width: 52px; border-radius: 26px; overflow: hidden; display: flex; flex-direction: column; max-height: calc(100dvh - max(var(--safe-t), 24px) - var(--safe-b) - 70px); overflow-y: auto; }
+#tools { width: 52px; border-radius: 26px; overflow: hidden; display: flex; flex-direction: column; max-height: calc(100dvh - var(--safe-t) - var(--safe-b) - 48px); overflow-y: auto; }
 #toolList { display: flex; flex-direction: column; }
 #toolList[hidden] { display: none; }
 .tb { width: 52px; height: 42px; display: grid; place-items: center; font-size: 19px; font-weight: 600; border-top: 0.5px solid var(--line); }
@@ -79,10 +79,10 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
   right: 0; bottom: 0; left: 0; height: 62dvh; border-radius: 16px 16px 0 0; box-shadow: 0 -6px 24px rgba(0,0,0,.45);
   font-size: calc(15px * var(--ts) / 1.15); }
 #sheet[hidden] { display: none; }
-#sheet.full { height: calc(100dvh - max(var(--safe-t), 24px) - 30px); }
+#sheet.full { height: calc(100dvh - var(--safe-t) - 8px); }
 @media (min-width: 700px) {
-  /* Floating card below the iPad status-bar gradient. */
-  #sheet, #sheet.full { left: auto; top: calc(max(var(--safe-t), 24px) + 30px); right: calc(var(--safe-r) + 12px); bottom: calc(var(--safe-b) + 12px);
+  /* Floating card below the status bar. */
+  #sheet, #sheet.full { left: auto; top: calc(var(--safe-t) + 8px); right: calc(var(--safe-r) + 12px); bottom: calc(var(--safe-b) + 12px);
     height: auto; width: min(300px, 100vw - 24px); border-radius: 16px; box-shadow: 0 6px 24px rgba(0,0,0,.45); }
 }
 .sheetbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 12px; min-height: 52px; border-bottom: 0.5px solid #38383a; }

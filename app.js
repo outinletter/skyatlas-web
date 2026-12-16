@@ -464,7 +464,8 @@ function updateHUD() {
   centerCountry = countryAt(c.lat, wrapLon(c.lng));
   $('#hudCountry').textContent = centerCountry ? `${flagEmoji(centerCountry.iso)} ${regionName(centerCountry.iso) || centerCountry.country} · ${centerCountry.name.replace(/\s+/g, ' ')}` : '';
   const p = userPos || { lat: c.lat, lon: c.lng };
-  const regions = firsAt(p.lat, p.lon, level);
+  const top = sheet.stack[sheet.stack.length - 1];
+  const regions = top?.opts.fir ? [top.opts.fir] : firsAt(p.lat, p.lon, level);
   if (regions.map(r => r.id).join() !== highlightFIRs.map(r => r.id).join()) { highlightFIRs = regions; syncHighlight(); }
   syncBorder();
 }
@@ -634,7 +635,7 @@ document.addEventListener('click', e => {
 });
 function drawSheet() {
   const top = sheet.stack[sheet.stack.length - 1];
-  if (!top) { $('#sheet').hidden = true; syncBorder(); return; }
+  if (!top) { $('#sheet').hidden = true; updateHUD(); return; }
   $('#sheet').hidden = false;
   $('#sheet').classList.toggle('full', !!top.opts.full);
   $('#sheetTitle').textContent = top.title;
@@ -646,7 +647,7 @@ function drawSheet() {
   body.innerHTML = '';
   body.scrollTop = 0;
   top.render(body);
-  syncBorder();
+  updateHUD();
 }
 function closeSheet() { sheet.stack = []; drawSheet(); }
 $('#sheetDone').onclick = closeSheet;
