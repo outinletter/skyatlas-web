@@ -290,16 +290,22 @@ function syncTerrainShapes() {
 }
 // Border of one country: the country of the FIR whose info is open, else where you are, else the map center.
 let borderLayer = null, borderKey = null;
+function isoOf({ kind, item }) {
+  if (kind === 'airport') return item.cc || '';
+  if (kind === 'fir') return D.icaoCC[item.id.slice(0, 2)] || D.icaoCC[item.id[0]] || '';
+  if (item.iso) return item.iso;
+  return landAt(item.lat, item.lon)?.iso || '';
+}
 function borderCountry() {
   const top = sheet.stack[sheet.stack.length - 1];
-  if (top?.opts.fir) { const f = top.opts.fir; return D.icaoCC[f.id.slice(0, 2)] || D.icaoCC[f.id[0]] || ''; }
+  if (top?.opts.place) return isoOf(top.opts.place);
   const p = userPos || { lat: map.getCenter().lat, lon: map.getCenter().lng };
   return landAt(p.lat, p.lon)?.iso || '';
 }
 function syncBorder() {
   if (!D.loaded) return;
   const iso = S.get('layer.border') ? borderCountry() : '';
-  const bold = !!sheet.stack[sheet.stack.length - 1]?.opts.fir;
+  const bold = !!sheet.stack[sheet.stack.length - 1]?.opts.place;
   const key = iso + (bold ? '|bold' : '');
   if (key === borderKey) return;
   borderKey = key;
@@ -668,12 +674,12 @@ function pick(kind, item, opts) {
     else if (kind === 'fir') flyTo(item.lat, item.lon, 15);
     else if (kind === 'terrain') flyTo(item.lat, item.lon, Math.min(item.maxDelta * 0.6, 12));
   }
-  const push = !!opts.push;
-  if (kind === 'airport') openSheet(item.icao, b => airportDetail(b, item), { push });
-  else if (kind === 'capital') openSheet(item.name.replace(/\s+/g, ' '), b => capitalDetail(b, item), { push });
-  else if (kind === 'fir') openSheet('FIR ' + item.id, b => firDetail(b, item), { push, fir: item });
-  else if (kind === 'terrain') openSheet(item.displayName, b => terrainDetail(b, item), { push });
-  else if (kind === 'point') openSheet(tl('Point info', '지점 정보'), b => pointDetail(b, item), { push });
+  const push = !!opts.push, place = { kind, item };
+  if (kind === 'airport') openSheet(item.icao, b => airportDetail(b, item), { push, place });
+  else if (kind === 'capital') openSheet(item.name.replace(/\s+/g, ' '), b => capitalDetail(b, item), { push, place });
+  else if (kind === 'fir') openSheet('FIR ' + item.id, b => firDetail(b, item), { push, place, fir: item });
+  else if (kind === 'terrain') openSheet(item.displayName, b => terrainDetail(b, item), { push, place });
+  else if (kind === 'point') openSheet(tl('Point info', '지점 정보'), b => pointDetail(b, item), { push, place });
 }
 /** Center on a point with a given latitude span (degrees), like the app's focus requests. */
 function flyTo(lat, lon, delta) {
