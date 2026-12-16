@@ -299,7 +299,7 @@ function isoOf({ kind, item }) {
 function borderCountry() {
   const top = sheet.stack[sheet.stack.length - 1];
   if (top?.opts.place) return isoOf(top.opts.place);
-  const p = userPos || { lat: map.getCenter().lat, lon: map.getCenter().lng };
+  const p = { lat: map.getCenter().lat, lon: map.getCenter().lng };
   return landAt(p.lat, p.lon)?.iso || '';
 }
 function syncBorder() {
@@ -471,7 +471,7 @@ function updateHUD() {
     : `<div class="muted strong">${tl('FIR: none / unknown', 'FIR: 없음 / 미상')}</div>`;
   centerCountry = countryAt(c.lat, wrapLon(c.lng));
   $('#hudCountry').textContent = centerCountry ? `${flagEmoji(centerCountry.iso)} ${regionName(centerCountry.iso) || centerCountry.country} · ${centerCountry.name.replace(/\s+/g, ' ')}` : '';
-  const p = userPos || { lat: c.lat, lon: c.lng };
+  const p = { lat: c.lat, lon: c.lng };   // the FIR under the map center
   const top = sheet.stack[sheet.stack.length - 1];
   const regions = top?.opts.fir ? [top.opts.fir] : firsAt(p.lat, p.lon, level);
   if (regions.map(r => r.id).join() !== highlightFIRs.map(r => r.id).join()) { highlightFIRs = regions; syncHighlight(); }
