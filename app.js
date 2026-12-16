@@ -299,14 +299,16 @@ function borderCountry() {
 function syncBorder() {
   if (!D.loaded) return;
   const iso = S.get('layer.border') ? borderCountry() : '';
-  if (iso === borderKey) return;
-  borderKey = iso;
+  const bold = !!sheet.stack[sheet.stack.length - 1]?.opts.fir;
+  const key = iso + (bold ? '|bold' : '');
+  if (key === borderKey) return;
+  borderKey = key;
   if (borderLayer) { map.removeLayer(borderLayer); borderLayer = null; }
   if (!iso) return;
   borderLayer = L.layerGroup();
   for (const a of D.land.filter(x => x.iso === iso)) for (const shift of shiftsFor(a.shape)) {
-    L.polygon(toLatLngs(a.shape, shift), { renderer: firRenderer, interactive: false, color: '#ffffff', opacity: 0.95, weight: 2.2,
-      dashArray: '7 5', fill: false }).addTo(borderLayer);
+    L.polygon(toLatLngs(a.shape, shift), { renderer: firRenderer, interactive: false, color: '#ffffff', opacity: 0.95, weight: bold ? 4.5 : 2.2,
+      dashArray: bold ? null : '7 5', fill: false }).addTo(borderLayer);
   }
   borderLayer.addTo(map);
 }
