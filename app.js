@@ -184,8 +184,9 @@ map.createPane('terrainPane').style.zIndex = 350;
 const terrainRenderer = L.canvas({ padding: 0.25, tolerance: 0, pane: 'terrainPane' });
 
 const BASES = {
-  night: L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-    subdomains: 'abcd', maxZoom: 19, updateWhenZooming: false, attribution: '© OpenStreetMap contributors © CARTO' }),
+  night: L.layerGroup(['Base', 'Reference'].map(n =>
+    L.tileLayer(`https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_${n}/MapServer/tile/{z}/{y}/{x}`, {
+      maxZoom: 19, maxNativeZoom: 16, updateWhenZooming: false, attribution: n === 'Base' ? 'Esri, HERE, Garmin, © OpenStreetMap contributors' : '' }))),
   hybrid: L.layerGroup([
     L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
       maxZoom: 19, updateWhenZooming: false, attribution: 'Imagery © Esri, Maxar, Earthstar Geographics' }),
@@ -913,7 +914,7 @@ function layersSheet() {
       ${sec('About')}<div class="group"><button class="row btn" id="showDisc" style="color:#0a84ff">Safety notice</button>
         <div class="row"><a href="https://outinletter.github.io/privacy-policy/skyatlas.html" target="_blank" rel="noopener">Privacy Policy</a></div>
         <div class="txt foot">Offline: all aviation data is built in and saved for offline use after the first visit. Without a network the map switches to a built-in offline base map (country shapes only). Runways, terrain and country details are built in.</div>
-        <div class="txt foot">Data: OurAirports (public domain), OpenFlights routes (ODbL, used to pick international airports), VATSIM community FIR boundaries (VAT-Spy data project, CC BY-SA 4.0, simplified), Natural Earth (public domain, borders and terrain), OurAirports runways (public domain), CIA World Factbook (public domain), Wikipedia (CC BY-SA, country summaries), Wikidata (CC0) and World Bank (CC BY 4.0) for country facts. Base maps: © OpenStreetMap contributors, © CARTO, Esri.</div></div>`;
+        <div class="txt foot">Data: OurAirports (public domain), OpenFlights routes (ODbL, used to pick international airports), VATSIM community FIR boundaries (VAT-Spy data project, CC BY-SA 4.0, simplified), Natural Earth (public domain, borders and terrain), OurAirports runways (public domain), CIA World Factbook (public domain), Wikipedia (CC BY-SA, country summaries), Wikidata (CC0) and World Bank (CC BY 4.0) for country facts. Base maps: Esri, HERE, Garmin, © OpenStreetMap contributors.</div></div>`;
     body.querySelectorAll('.tog').forEach(el => el.onchange = () => {
       S.set(el.dataset.k, el.checked);
       if (el.dataset.k === 'alert.on') onAlertToggle();
