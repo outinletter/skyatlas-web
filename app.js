@@ -244,7 +244,7 @@ function syncFIRs() {
     if (!(oce || !f.oceanic) || !isShown(f, level)) continue;
     const color = f.oceanic ? CYAN : c;
     for (const shift of shiftsFor(f.shape)) {
-      L.polygon(toLatLngs(f.shape, shift), { renderer: firRenderer, interactive: false, color, opacity: 0.9, weight: 1,
+      L.polygon(toLatLngs(f.shape, shift), { renderer: firRenderer, interactive: false, color, opacity: 0.9, weight: 1.2,
         fillColor: color, fillOpacity: 0.05 }).addTo(firLayer);
     }
   }
@@ -313,7 +313,7 @@ function syncBorder() {
   if (!iso) return;
   borderLayer = L.layerGroup();
   for (const a of D.land.filter(x => x.iso === iso)) for (const shift of shiftsFor(a.shape)) {
-    L.polygon(toLatLngs(a.shape, shift), { renderer: firRenderer, interactive: false, color: '#ffffff', opacity: 0.95, weight: bold ? 4.5 : 1.5,
+    L.polygon(toLatLngs(a.shape, shift), { renderer: firRenderer, interactive: false, color: '#ffffff', opacity: 0.95, weight: bold ? 4.5 : 1.2,
       dashArray: bold ? null : '7 5', fill: false }).addTo(borderLayer);
   }
   borderLayer.addTo(map);
