@@ -759,7 +759,7 @@ function capitalDetail(body, c) {
       if (f.side) h += row(L2('Driving side', '주행 방향'), ko ? (f.side.toLowerCase() === 'left' ? '좌측' : '우측') : cap1(f.side));
       h += '</div>';
     }
-    if (D.more[c.iso]?.bg) h += sec(L2('Background (World Factbook)', '배경 (월드 팩트북)')) + `<div class="group"><div class="txt">${esc(D.more[c.iso].bg)}</div></div>`;
+    if (D.more[c.iso]?.bg) h += sec(L2('Background (World Factbook)', '배경 (월드 팩트북)')) + `<div class="group"><div class="txt">${esc(shown(D.more[c.iso].bg))}</div></div>`;
     const wiki = (title, info, text) => info ? sec(title) + `<div class="group"><div class="txt">${esc(shown(text || info.summary))}</div>
       <div class="row"><a href="${esc(info.url)}" target="_blank" rel="noopener" class="sub" style="color:#0a84ff">${ko ? '출처: 위키백과 (CC BY-SA)' : 'Source: Wikipedia (CC BY-SA)'}</a></div></div>` : '';
     h += wiki(L2('About the country', '국가 소개'), ci, countryText);
@@ -770,7 +770,7 @@ function capitalDetail(body, c) {
   draw();
 }
 
-// --- Country details from the CIA World Factbook (public domain), bundled for offline use. Values stay in English.
+// --- Country details from the CIA World Factbook (public domain), bundled for offline use. Korean text comes from D.ko (falls back to the English original).
 const FB = {
   geo: ['Geography', '지리', { location: ['Location', '위치'], area: ['Area', '면적'], borders: ['Land borders', '육상 국경'], coast: ['Coastline', '해안선'],
     climate: ['Climate', '기후'], terrain: ['Terrain', '지형'], highest: ['Highest point', '최고점'], lowest: ['Lowest point', '최저점'], mean: ['Mean elevation', '평균 고도'], hazards: ['Natural hazards', '자연재해'] }],
@@ -789,10 +789,10 @@ function factbookHTML(m) {
   let h = '';
   for (const [key, [en, ko, fields]] of Object.entries(FB)) {
     const rows = Object.entries(fields).filter(([k]) => m[key]?.[k]).map(([k, [fen, fko]]) =>
-      `<div class="row col"><span class="sub">${esc(tl(fen, fko))}</span><span>${esc(m[key][k])}</span></div>`).join('');
+      `<div class="row col"><span class="sub">${esc(tl(fen, fko))}</span><span>${esc(KO ? (D.ko[m[key][k]] || m[key][k]) : m[key][k])}</span></div>`).join('');
     if (rows) h += sec(tl(en, ko) + ' (World Factbook)') + `<div class="group">${rows}</div>`;
   }
-  return h + `<div class="foot">${tl('Source: CIA World Factbook (public domain), downloaded December 2026 and saved offline.', '출처: CIA 월드 팩트북(공개 자료), 2026년 12월 받아 오프라인 저장. 내용은 영어 원문이에요.')}</div>`;
+  return h + `<div class="foot">${tl('Source: CIA World Factbook (public domain), downloaded December 2026 and saved offline.', '출처: CIA 월드 팩트북(공개 자료), 2026년 12월 받아 오프라인 저장. 번역되지 않은 항목은 영어 원문으로 보여요.')}</div>`;
 }
 const KIND_NAMES = { range: 'Mountain range', desert: 'Desert', plateau: 'Plateau', plain: 'Plain / basin / valley',
   coast: 'Peninsula / cape / coast', peak: 'Peak', depression: 'Depression', pass: 'Mountain pass', island: 'Island / islands', region: 'Region' };
