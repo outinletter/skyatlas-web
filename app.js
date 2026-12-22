@@ -277,7 +277,7 @@ function syncTerrainShapes() {
   if (key === tshapeKey) return;
   tshapeKey = key;
   if (tshapeLayer) { map.removeLayer(tshapeLayer); tshapeLayer = null; }
-  if (!D.loaded || !S.get('layer.terrainShapes')) return;
+  return; // terrain area fills removed; labels stay
   tshapeLayer = L.layerGroup();
   for (const t of D.tshapes) {
     const c = TERRAIN_COLORS[t.kind] || '#f0f0f0';
@@ -907,7 +907,7 @@ function layersSheet() {
       ${sec('Overlays')}<div class="group">${tog('layer.fir', 'FIR boundaries')}${tog('layer.oceanic', 'Oceanic FIR / UIR', 'layer.fir')}
         ${tog('layer.firLabels', 'FIR labels', 'layer.fir')}${tog('layer.airports', 'Major airports')}
         ${tog('layer.medium', 'Regional airports (zoom in)', 'layer.airports')}${tog('layer.capitals', 'Capitals and flags')}${tog('layer.terrain', 'Terrain names and peaks')}
-        ${tog('layer.terrainShapes', 'Terrain areas (ranges, deserts, plateaus)')}${tog('layer.border', 'Country border (selected FIR or your position)')}</div>
+        ${tog('layer.border', 'Country border (selected FIR or your position)')}</div>
       ${sec('Gestures')}<div class="group"><div class="txt sub">Double-tap zooms in at that point. Double-tap and hold, then drag down to zoom in or up to zoom out. Pinch to zoom. Two-finger tap zooms out. Press and hold the map for point info. While the map follows your position, zoom stays centered on you.</div></div>
       ${sec('FIR and colors')}<div class="group">${seg('fir.level', [['country', 'Country FIR'], ['detailed', 'Detailed sectors'], ['all', 'All']])}
         ${tog('fir.highlight', 'Highlight current FIR')}
