@@ -1,5 +1,5 @@
 // SkyAtlas web: app shell and bundled data are cached so the map works offline after the first visit.
-const V = 'skyatlas-v32';
+const V = 'skyatlas-v33';
 const FILES = ['./', 'index.html', 'style.css', 'app.js', 'manifest.webmanifest', 'lib/leaflet.js', 'lib/leaflet.css',
   'icon-32.png', 'icon-152.png', 'icon-167.png', 'icon-180.png', 'icon-192.png', 'icon-512.png',
   'data/airports.json', 'data/capitals.json', 'data/fir.geojson', 'data/terrain.json', 'data/land.geojson',
