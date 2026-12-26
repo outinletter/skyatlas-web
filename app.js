@@ -465,6 +465,7 @@ $('#hudFirs').onclick = e => {
   const el = e.target.closest('.firline'), f = el && D.firs.find(x => x.id === el.dataset.id);
   if (f) onPick('fir', f);
 };
+$('#hudCountry').onclick = () => { if (centerCountry) onPick('capital', centerCountry); };
 let userPos = null;   // {lat, lon, speed, heading}
 let centerCountry = null;
 function updateHUD() {

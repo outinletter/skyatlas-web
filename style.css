@@ -47,7 +47,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 #gps.on { color: #34c759; } #gps.wait { color: #ff9500; }
 #gps.follow svg { fill: currentColor; }
 #gps:active { opacity: .6; }
-#hudCountry { font-size: 14px; font-weight: 600; }
+#hudCountry { font-size: 14px; font-weight: 600; min-height: 32px; display: flex; align-items: center; cursor: pointer; }
 #hudCountry:empty { display: none; }
 .chip { align-self: flex-start; font-size: 12px; font-weight: 700; padding: 3px 8px; border-radius: 999px; background: rgba(255,255,255,.18); }
 .chip[hidden] { display: none; }
