@@ -182,6 +182,9 @@ const landRenderer = L.canvas({ padding: 0.25, tolerance: 0, pane: 'tilePane' })
 // Terrain areas sit above the base map and below FIR lines.
 map.createPane('terrainPane').style.zIndex = 350;
 const terrainRenderer = L.canvas({ padding: 0.25, tolerance: 0, pane: 'terrainPane' });
+// Country borders sit above the FIR lines (and below the markers).
+Object.assign(map.createPane('borderPane').style, { zIndex: 450, pointerEvents: 'none' });
+const borderRenderer = L.canvas({ padding: 0.25, tolerance: 0, pane: 'borderPane' });
 
 const BASES = {
   night: L.layerGroup(['Base', 'Reference'].map(n =>
@@ -212,7 +215,9 @@ function applyBase() {
       landLayer = L.layerGroup();
       for (const a of D.land) for (const shift of shiftsFor(a.shape)) {
         L.polygon(toLatLngs(a.shape, shift), { renderer: landRenderer, interactive: false,
-          color: P.border, weight: 0.7, fillColor: P.land, fillOpacity: 1 }).addTo(landLayer);
+          stroke: false, fillColor: P.land, fillOpacity: 1 }).addTo(landLayer);
+        L.polygon(toLatLngs(a.shape, shift), { renderer: borderRenderer, interactive: false,
+          color: P.border, weight: 0.7, fill: false }).addTo(landLayer);
       }
       landLayer.addTo(map);
     }
@@ -313,7 +318,7 @@ function syncBorder() {
   if (!iso) return;
   borderLayer = L.layerGroup();
   for (const a of D.land.filter(x => x.iso === iso)) for (const shift of shiftsFor(a.shape)) {
-    L.polygon(toLatLngs(a.shape, shift), { renderer: firRenderer, interactive: false, color: '#ffffff', opacity: 0.95, weight: bold ? 4.5 : 1.2,
+    L.polygon(toLatLngs(a.shape, shift), { renderer: borderRenderer, interactive: false, color: '#ffffff', opacity: 0.95, weight: bold ? 4.5 : 1.2,
       dashArray: bold ? null : '7 5', fill: false }).addTo(borderLayer);
   }
   borderLayer.addTo(map);
@@ -954,6 +959,10 @@ $('#btnTools').onclick = () => {
   $('#btnTools').innerHTML = l.hidden ? TB_ICON('<path d="M4 7h16M4 12h16M4 17h16"/>') : TB_ICON('<path d="M6 6l12 12M18 6 6 18"/>');
   $('#btnTools').setAttribute('aria-label', l.hidden ? 'Show tools' : 'Hide tools');
 };
+// A press anywhere outside the tool column folds it.
+document.addEventListener('pointerdown', e => {
+  if (!$('#toolList').hidden && !e.target.closest('#tools')) $('#btnTools').click();
+}, true);
 const TB_ICON = inner => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`;
 $('#toolList').onclick = e => {
   const act = e.target.closest('button')?.dataset.act;
