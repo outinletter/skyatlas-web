@@ -7,9 +7,10 @@
 const DEF = {
   'layer.fir': true, 'layer.oceanic': true, 'layer.firLabels': true, 'layer.airports': true, 'layer.medium': true,
   'layer.capitals': true, 'layer.terrain': true, 'layer.terrainShapes': true, 'layer.border': true, baseStyle: 'hybrid', disclaimerAccepted: false, textIndex: 2,
-  'fir.level': 'country', 'fir.color': 'orange', 'offline.palette': 'navy', 'fir.highlight': true,
+  'fir.level': 'country', 'fir.color': 'orange', 'offline.palette': 'navy', 'fir.highlight': true, 'line.width': 12,
   'alert.on': false, 'alert.lead': 10, 'alert.sound': true, 'alert.flash': true, 'alert.haptic': true, 'alert.awake': true,
 };
+const lineWidth = () => S.get('line.width') / 10;   // every boundary line
 const S = {
   get(k) { const v = localStorage.getItem('sa.' + k); return v === null ? DEF[k] : JSON.parse(v); },
   set(k, v) { localStorage.setItem('sa.' + k, JSON.stringify(v)); },
@@ -204,7 +205,7 @@ const effectiveStyle = () => online ? S.get('baseStyle') : 'offline';
 
 function applyBase() {
   const style = effectiveStyle(), pal = S.get('offline.palette');
-  const key = style + '|' + pal + '|' + D.loaded;
+  const key = style + '|' + pal + '|' + D.loaded + '|' + lineWidth();
   if (key === baseApplied) return;
   baseApplied = key;
   Object.values(BASES).forEach(l => map.removeLayer(l));
@@ -218,7 +219,7 @@ function applyBase() {
         L.polygon(toLatLngs(a.shape, shift), { renderer: landRenderer, interactive: false,
           stroke: false, fillColor: P.land, fillOpacity: 1 }).addTo(landLayer);
         L.polygon(toLatLngs(a.shape, shift), { renderer: borderRenderer, interactive: false,
-          color: P.border, weight: 0.7, fill: false }).addTo(landLayer);
+          color: P.border, weight: lineWidth(), fill: false }).addTo(landLayer);
       }
       landLayer.addTo(map);
     }
@@ -239,7 +240,7 @@ function shiftsFor(shape) {
 let firLayer = null, firKey = null, hlLayer = null, hlKey = null;
 function syncFIRs() {
   const on = S.get('layer.fir'), oce = S.get('layer.oceanic'), level = S.get('fir.level'), col = S.get('fir.color');
-  const key = [D.loaded, on, oce, level, col].join('|');
+  const key = [D.loaded, on, oce, level, col, lineWidth()].join('|');
   if (key === firKey) return;
   firKey = key; hlKey = null;
   if (firLayer) { map.removeLayer(firLayer); firLayer = null; }
@@ -250,7 +251,7 @@ function syncFIRs() {
     if (!(oce || !f.oceanic) || !isShown(f, level)) continue;
     const color = f.oceanic ? CYAN : c;
     for (const shift of shiftsFor(f.shape)) {
-      L.polygon(toLatLngs(f.shape, shift), { renderer: firRenderer, interactive: false, color, opacity: 0.9, weight: 1.2,
+      L.polygon(toLatLngs(f.shape, shift), { renderer: firRenderer, interactive: false, color, opacity: 0.9, weight: lineWidth(),
         fillColor: color, fillOpacity: 0.05 }).addTo(firLayer);
     }
   }
@@ -260,7 +261,7 @@ function syncFIRs() {
 let highlightFIRs = [];
 function syncHighlight() {
   const regions = S.get('fir.highlight') ? highlightFIRs : [];
-  const key = regions.map(r => r.id).join(',') + S.get('fir.color');
+  const key = regions.map(r => r.id).join(',') + S.get('fir.color') + lineWidth();
   if (key === hlKey) return;
   hlKey = key;
   if (hlLayer) { map.removeLayer(hlLayer); hlLayer = null; }
@@ -269,7 +270,7 @@ function syncHighlight() {
   for (const r of regions) {
     const theme = r.oceanic ? CYAN : (FIR_COLORS[S.get('fir.color')] || FIR_COLORS.orange);
     for (const shift of shiftsFor(r.shape)) {
-      L.polygon(toLatLngs(r.shape, shift), { renderer: firRenderer, interactive: false, color: theme, weight: 3,
+      L.polygon(toLatLngs(r.shape, shift), { renderer: firRenderer, interactive: false, color: theme, weight: lineWidth(),
         lineJoin: 'round', fillColor: theme, fillOpacity: 0.16 }).addTo(hlLayer);
     }
   }
@@ -312,14 +313,14 @@ function syncBorder() {
   if (!D.loaded) return;
   const iso = S.get('layer.border') ? borderCountry() : '';
   const bold = !!sheet.stack[sheet.stack.length - 1]?.opts.place;
-  const key = iso + (bold ? '|bold' : '');
+  const key = iso + (bold ? '|bold' : '') + '|' + lineWidth();
   if (key === borderKey) return;
   borderKey = key;
   if (borderLayer) { map.removeLayer(borderLayer); borderLayer = null; }
   if (!iso) return;
   borderLayer = L.layerGroup();
   for (const a of D.land.filter(x => x.iso === iso)) for (const shift of shiftsFor(a.shape)) {
-    L.polygon(toLatLngs(a.shape, shift), { renderer: borderRenderer, interactive: false, color: '#ffffff', opacity: 0.95, weight: bold ? 4.5 : 1.2,
+    L.polygon(toLatLngs(a.shape, shift), { renderer: borderRenderer, interactive: false, color: '#ffffff', opacity: 0.95, weight: lineWidth(),
       dashArray: bold ? null : '7 5', fill: false }).addTo(borderLayer);
   }
   borderLayer.addTo(map);
@@ -926,6 +927,7 @@ function layersSheet() {
       ${sec('FIR and colors')}<div class="group">${seg('fir.level', [['country', 'Country FIR'], ['detailed', 'Detailed sectors'], ['all', 'All']])}
         ${tog('fir.highlight', 'Highlight current FIR')}
         ${seg('fir.color', [['orange', 'Orange'], ['yellow', 'Yellow'], ['magenta', 'Magenta'], ['white', 'White']], 'FIR line color')}
+        <div class="row"><span>${tl('Line width', '경계선 두께')}</span><span class="step"><button data-step="-2" aria-label="${tl('Thinner', '얇게')}" ${S.get('line.width') <= 6 ? 'disabled' : ''}>−</button><b>${lineWidth().toFixed(1)}</b><button data-step="2" aria-label="${tl('Thicker', '굵게')}" ${S.get('line.width') >= 40 ? 'disabled' : ''}>+</button></span></div>
         ${seg('offline.palette', [['navy', 'Navy'], ['charcoal', 'Charcoal'], ['slate', 'Slate'], ['light', 'Light']], 'Offline map colors')}</div>
       <div class="foot">Country FIR shows one region per FIR. Detailed sectors replaces it with sub-sectors where available.</div>
       ${sec('Alerts')}<div class="group">${tog('alert.on', 'FIR crossing alert')}
@@ -947,6 +949,9 @@ function layersSheet() {
     body.querySelectorAll('.seg').forEach(g => g.querySelectorAll('button').forEach(b => b.onclick = () => {
       S.set(g.dataset.k, JSON.parse(b.dataset.v)); applyAll(); drawSheet();
     }));
+    body.querySelectorAll('[data-step]').forEach(b => b.onclick = () => {
+      S.set('line.width', Math.max(6, Math.min(40, S.get('line.width') + Number(b.dataset.step)))); applyAll(); drawSheet();
+    });
     $('#testAlert', body).onclick = () => { unlockAudio(); fire('Test alert', 'This is how a FIR crossing alert looks and sounds.'); };
     $('#showDisc', body).onclick = () => disclaimer(true);
   }, { full: true });

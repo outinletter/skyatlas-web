@@ -138,3 +138,7 @@ a { color: #0a84ff; }
 .alabel.peak { font-style: normal; }
 #pins { position: absolute; left: 0; top: 0; z-index: 650; }
 .me { width: 18px; height: 18px; border-radius: 50%; background: #0a84ff; border: 3px solid #fff; box-shadow: 0 0 0 6px rgba(10,132,255,.25); }
+.step { display: flex; align-items: center; gap: 4px; }
+.step b { min-width: 34px; text-align: center; font-variant-numeric: tabular-nums; }
+.step button { width: 44px; height: 34px; border-radius: 8px; background: rgba(118,118,128,.24); font-size: 20px; }
+.step button:disabled { opacity: .35; }
