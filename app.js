@@ -91,14 +91,15 @@ function toLatLngs(shape, shift) {
 
 // ---------- data ----------
 const D = { airports: [], capitals: [], firs: [], terrain: [], land: [], tshapes: [], runways: {}, more: {}, sectorParents: new Set(),
-  countryInfo: {}, capitalInfo: {}, facts: {}, ko: {}, loaded: false };
+  countryInfo: {}, capitalInfo: {}, facts: {}, ko: {}, capKo: {}, loaded: false };
 
 async function loadData() {
   const j = f => fetch('data/' + f).then(r => { if (!r.ok) throw new Error(`Missing data file ${f}`); return r.json(); });
-  const [airports, capitals, fir, terrain, land, ci, cap, facts, ko, firKo, tshapes, runways, more] = await Promise.all([
+  const [airports, capitals, fir, terrain, land, ci, cap, facts, ko, firKo, tshapes, runways, more, capKo] = await Promise.all([
     j('airports.json'), j('capitals.json'), j('fir.geojson'), j('terrain.json'), j('land.geojson'),
     j('country_info.json'), j('capital_info.json'), j('country_facts.json'), j('ko_texts.json'), j('fir_ko.json'),
-    j('terrain_shapes.json'), j('runways.json'), j('country_more.json')]);
+    j('terrain_shapes.json'), j('runways.json'), j('country_more.json'), j('capital_ko.json')]);
+  D.capKo = capKo;
   D.airports = airports;
   D.icaoCC = icaoPrefixes(airports);
   const koFir = koNamer(firKo);
@@ -352,7 +353,7 @@ function refreshMarkers() {
     const cands = D.capitals.map(c => ({ c, p: pt(c.lat, c.lon) })).filter(o => inView(o.p))
       .sort((x, y) => capitalPriority(y.c.pop) - capitalPriority(x.c.pop));
     for (const { c, p } of cands) {
-      const box = inflate({ x: p.x - d / 2, y: p.y - d / 2, w: d + 4 + textWidth(c.name, fs) + 12, h: d }, 2);
+      const box = inflate({ x: p.x - d / 2, y: p.y - d / 2, w: d + 4 + textWidth(capName(c), fs) + 12, h: d }, 2);
       if (placed.some(r => hit(r, box))) continue;
       placed.push(box);
       wanted.set('C-' + c.id, { kind: 'capital', item: c, d, o: { x: 0, y: 0 }, z: 3000 });
@@ -414,7 +415,7 @@ function refreshMarkers() {
   for (const [k, m] of markers) if (!wanted.has(k)) { map.removeLayer(m.marker); markers.delete(k); }
   for (const [k, w] of wanted) {
     const it = w.item, lat = it.lat, lon = nearLon(it.lon);
-    const sig = [k, sc, w.o ? w.o.x : 0, w.o ? w.o.y : 0, S.get('fir.color')].join('|');
+    const sig = [k, sc, w.o ? w.o.x : 0, w.o ? w.o.y : 0, S.get('fir.color'), KO].join('|');
     const cur = markers.get(k);
     if (cur && cur.sig === sig) { const ll = cur.marker.getLatLng(); if (ll.lng !== lon) cur.marker.setLatLng([lat, lon]); continue; }
     if (cur) map.removeLayer(cur.marker);
@@ -432,10 +433,10 @@ function iconFor(w, sc) {
   if (w.kind === 'capital') {
     const c = w.item, d = w.d;
     // The tap area covers the label too, so tapping the name opens the info like the flag does.
-    const lw = textWidth(c.name.replace(/\s+/g, ' '), fs) + 14;
+    const lw = textWidth(capName(c), fs) + 14;
     return L.divIcon({ className: 'pin', iconSize: [d + 4 + lw, d], iconAnchor: [d / 2, d / 2],
       html: `<div class="disc cap" style="width:${d}px;height:${d}px;font-size:${d * 0.58}px">${flagEmoji(c.iso)}</div>` +
-        `<div class="lbl capital" style="left:${d + 4}px;top:50%;transform:translateY(-50%);font-size:${fs}px">${esc(c.name.replace(/\s+/g, ' '))}</div>` });
+        `<div class="lbl capital" style="left:${d + 4}px;top:50%;transform:translateY(-50%);font-size:${fs}px">${esc(capName(c))}</div>` });
   }
   if (w.kind === 'airport') {
     const a = w.item, d = w.d, lw = textWidth(mapCode(a), fs) + 6;
@@ -475,7 +476,7 @@ function updateHUD() {
     `<div class="firline" data-id="${esc(f.id)}"><i style="background:${f.oceanic ? CYAN : col}"></i><div><b>${esc(f.id)}</b>${firName(f) ? `<span> ${esc(firName(f))}</span>` : ''}</div></div>`).join('')
     : `<div class="muted strong">${tl('FIR: none / unknown', 'FIR: 없음 / 미상')}</div>`;
   centerCountry = countryAt(c.lat, wrapLon(c.lng));
-  $('#hudCountry').textContent = centerCountry ? `${flagEmoji(centerCountry.iso)} ${regionName(centerCountry.iso) || centerCountry.country} · ${centerCountry.name.replace(/\s+/g, ' ')}` : '';
+  $('#hudCountry').textContent = centerCountry ? `${flagEmoji(centerCountry.iso)} ${countryLabel(centerCountry.iso, centerCountry.country)} · ${capName(centerCountry)}` : '';
   const p = { lat: c.lat, lon: c.lng };   // the FIR under the map center
   const top = sheet.stack[sheet.stack.length - 1];
   const regions = top?.opts.fir ? [top.opts.fir] : firsAt(p.lat, p.lon, level);
@@ -681,7 +682,7 @@ function pick(kind, item, opts) {
   }
   const push = !!opts.push, place = { kind, item };
   if (kind === 'airport') openSheet(item.icao, b => airportDetail(b, item), { push, place });
-  else if (kind === 'capital') openSheet(item.name.replace(/\s+/g, ' '), b => capitalDetail(b, item), { push, place });
+  else if (kind === 'capital') openSheet(capName(item), b => capitalDetail(b, item), { push, place });
   else if (kind === 'fir') openSheet('FIR ' + item.id, b => firDetail(b, item), { push, place, fir: item });
   else if (kind === 'terrain') openSheet(item.displayName, b => terrainDetail(b, item), { push, place });
   else if (kind === 'point') openSheet(tl('Point info', '지점 정보'), b => pointDetail(b, item), { push, place });
@@ -720,7 +721,7 @@ function airportDetail(body, a) {
       <div style="display:flex;align-items:baseline;gap:10px"><div class="big" style="flex:1">${esc(head)}</div><div class="flag">${flagEmoji(a.cc)}</div></div>
       ${elev ? `<div class="sub" style="font-size:1.15em;font-weight:500">${elev}</div>` : ''}
       <div class="strong" style="margin-top:4px">${esc(a.name)}</div>
-      <div class="sub">${esc([a.city, KO ? regionName(a.cc) || a.country : a.country].filter(Boolean).join(', '))}</div></div>
+      <div class="sub">${esc([a.city, KO ? countryLabel(a.cc, a.country) : a.country].filter(Boolean).join(', '))}</div></div>
       ${row(tl('Position', '위치'), fmtPos(a.lat, a.lon))}</div>
     ${sec(tl('Runways', '활주로'))}<div class="group">${runwayRows(a.icao)}</div>
     <div class="foot">${tl('Runway data: OurAirports, saved offline. Reference only; check the AIP and NOTAMs.', '활주로 정보: OurAirports, 오프라인 저장. 참고용이며 AIP와 NOTAM을 확인하세요.')}</div>`;
@@ -744,9 +745,9 @@ function capitalDetail(body, c) {
     const ko = KO;
     const L2 = (en, k) => ko ? k : en;
     const shown = t => ko ? (D.ko[t] || t) : t;
-    const name = c.name.replace(/\s+/g, ' ');
+    const name = capName(c);
     let h = `<div class="group"><div class="row" style="justify-content:flex-start"><div class="flag" style="font-size:3.2em">${flagEmoji(c.iso)}</div>
-      <div><div class="strong">${esc(ko ? regionName(c.iso) || c.country : c.country)}</div><div class="sub">${esc(L2('Capital: ', '수도: ') + name)}</div></div></div>
+      <div><div class="strong">${esc(ko ? countryLabel(c.iso, c.country) : c.country)}</div><div class="sub">${esc(L2('Capital: ', '수도: ') + name)}</div></div></div>
       ${c.pop > 0 ? row(L2('Capital population', '수도 인구'), fmtInt(c.pop)) : ''}</div>`;
     if (f) {
       h += sec(L2('Key facts (latest data)', '주요 정보 (최신)')) + '<div class="group">';
@@ -806,7 +807,7 @@ const KIND_NAMES_KO = { range: '산맥', desert: '사막', plateau: '고원', pl
 function terrainDetail(body, t) {
   body.innerHTML = `<div class="group">${row(tl('Name', '이름'), KO && t.ko ? `${t.ko} (${t.name})` : t.name)}${row(tl('Type', '유형'), (KO ? KIND_NAMES_KO : KIND_NAMES)[t.kind] || t.kind)}
     ${t.elev != null ? row(t.elev >= 0 ? tl('Elevation', '고도') : tl('Elevation (below sea level)', '고도 (해수면 아래)'), `${fmtInt(Math.round(t.elev / 0.3048))} ft / ${fmtInt(t.elev)} m`) : ''}
-    ${t.iso ? row(tl('Country', '국가'), `${flagEmoji(t.iso)} ${regionName(t.iso)}`) : ''}
+    ${t.iso ? row(tl('Country', '국가'), `${flagEmoji(t.iso)} ${countryLabel(t.iso)}`) : ''}
     ${row(tl('Position', '위치'), fmtPos(t.lat, t.lon))}</div>
     <div class="foot">${t.dot ? tl('Shown separately because the country shapes at this scale leave it out.', '이 축척의 국가 경계 데이터에 빠져 있어 따로 표시해요.') : t.isPoint ? tl('Elevations are approximate (Natural Earth). Use official charts for obstacle and terrain clearance.', '고도는 근사치입니다(Natural Earth). 장애물·지형 회피에는 공식 차트를 사용하세요.')
       : tl('Area names mark an approximate center point, not an exact boundary.', '지역 이름은 대략적인 중심점이며 정확한 경계가 아닙니다.')}</div>`;
@@ -815,6 +816,13 @@ const REGION_KO = new Intl.DisplayNames(['ko'], { type: 'region' });
 const koRegion = iso => { try { return iso ? REGION_KO.of(iso) : ''; } catch { return ''; } };
 const REGION_EN = new Intl.DisplayNames(['en'], { type: 'region' });
 const regionName = iso => { try { return iso ? (KO ? REGION_KO : REGION_EN).of(iso) : ''; } catch { return ''; } };
+// Korean mode shows the English name beside the Korean one: "서울 (Seoul)".
+const bilingual = (shown, english) => {
+  const [a, b] = [shown, english].map(s => (s || '').replace(/\s+/g, ' '));
+  return !b || a === b ? a : `${a} (${b})`;
+};
+const capName = c => bilingual(KO ? D.capKo[c.id] || c.name : c.name, c.name);
+const countryLabel = (iso, fallback = '') => bilingual(regionName(iso) || fallback, (iso && REGION_EN.of(iso)) || fallback);
 // ICAO location-indicator regions by first letter.
 const ICAO_AREA = { A: '서태평양 남부', B: '그린란드·아이슬란드', C: '캐나다', D: '서아프리카', E: '북유럽', F: '중남부 아프리카',
   G: '서아프리카·마그레브', H: '동·북동 아프리카', K: '미국 본토', L: '남유럽·지중해', M: '중미·카리브', N: '남태평양',
@@ -825,7 +833,7 @@ const ICAO_AREA_EN = { A: 'Southwest Pacific', B: 'Greenland / Iceland', C: 'Can
   O: 'Middle East / southwest Asia', P: 'North Pacific / Alaska', R: 'East Asia (Korea, Japan, Taiwan, Philippines)', S: 'South America', T: 'Eastern Caribbean',
   U: 'Russia / former USSR', V: 'South Asia / mainland Southeast Asia', W: 'Maritime Southeast Asia', Y: 'Australia', Z: 'China / Mongolia / North Korea' };
 function firDetail(body, f) {
-  const cc = D.icaoCC[f.id.slice(0, 2)] || D.icaoCC[f.id[0]], country = regionName(cc), area = (KO ? ICAO_AREA : ICAO_AREA_EN)[f.id[0]];
+  const cc = D.icaoCC[f.id.slice(0, 2)] || D.icaoCC[f.id[0]], country = countryLabel(cc), area = (KO ? ICAO_AREA : ICAO_AREA_EN)[f.id[0]];
   const parent = f.isSector ? D.firs.find(x => x.id === f.parentID && !x.isSector) : null;
   body.innerHTML = `<div class="group">${row(tl('Identifier', '식별부호'), f.id)}${firName(f) ? row(tl('Name', '이름'), firName(f)) : ''}
     ${row(tl('Type', '유형'), f.oceanic ? tl('Oceanic FIR', '해양 FIR (Oceanic)') : f.isSector ? tl('Sector (part of a FIR)', '섹터 (FIR 하위 구역)') : 'FIR / UIR')}
@@ -873,7 +881,7 @@ function searchSheet() {
     const run = () => {
       const s = q.value.trim().toLowerCase();
       if (s.length < 2) { res.innerHTML = '<div class="empty">🌐<br><b>Search the world</b><br>Airport (ICAO/IATA/name), capital, country or FIR code.</div>'; return; }
-      const caps = D.capitals.filter(c => c.name.toLowerCase().includes(s) || c.country.toLowerCase().includes(s) || (koRegion(c.iso) || '').includes(q.value.trim()));
+      const caps = D.capitals.filter(c => c.name.toLowerCase().includes(s) || c.country.toLowerCase().includes(s) || (D.capKo[c.id] || '').includes(q.value.trim()) || (koRegion(c.iso) || '').includes(q.value.trim()));
       const airs = D.airports.filter(a => a.icao.toLowerCase().startsWith(s) || a.iata.toLowerCase() === s
         || a.name.toLowerCase().includes(s) || a.city.toLowerCase().includes(s)).slice(0, 30);
       const ters = D.terrain.filter(t => t.name.toLowerCase().includes(s) || t.ko.includes(q.value.trim())).slice(0, 20);
@@ -891,7 +899,7 @@ function searchSheet() {
         }
         res.appendChild(g);
       };
-      group('Capitals', caps, c => `<span class="flag" style="font-size:1.5em">${flagEmoji(c.iso)}</span><div><div>${esc(c.name.replace(/\s+/g, ' '))}</div><div class="sub">${esc(c.country)}</div></div>`, 'capital');
+      group('Capitals', caps, c => `<span class="flag" style="font-size:1.5em">${flagEmoji(c.iso)}</span><div><div>${esc(capName(c))}</div><div class="sub">${esc(KO ? countryLabel(c.iso, c.country) : c.country)}</div></div>`, 'capital');
       group('Airports', airs, a => `<span style="font-size:1.3em">${flagEmoji(a.cc)}</span><div><div>${esc(a.name)}</div><div class="sub">${esc([a.icao, a.iata, a.city].filter(Boolean).join(' · '))}</div></div>`, 'airport');
       group('Terrain', ters, t => `<div><div>${esc(t.displayName)}</div><div class="sub">${esc(KIND_NAMES[t.kind] || t.kind)}</div></div>`, 'terrain');
       group('FIR / UIR', firs, f => `<div>${esc(firTitle(f))}</div>`, 'fir');
