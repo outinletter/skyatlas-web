@@ -649,9 +649,10 @@ document.addEventListener('click', e => {
   if (!e.target.isConnected || e.target.closest('#sheet, #top, .leaflet-marker-icon')) return;
   closeSheet();
 });
+let drawnSheet = null;
 function drawSheet() {
   const top = sheet.stack[sheet.stack.length - 1];
-  if (!top) { $('#sheet').hidden = true; updateHUD(); return; }
+  if (!top) { drawnSheet = null; $('#sheet').hidden = true; updateHUD(); return; }
   $('#sheet').hidden = false;
   $('#sheet').classList.toggle('full', !!top.opts.full);
   $('#sheetTitle').textContent = top.title;
@@ -660,9 +661,12 @@ function drawSheet() {
   left.hidden = !lb; left.textContent = lb ? lb.label : ''; left.onclick = lb ? lb.act : null;
   $('#sheetDone').hidden = !!top.opts.noDone;
   const body = $('#sheetBody');
+  // Redrawing the open panel (a switch or button inside it) keeps the reading position.
+  const y = top === drawnSheet ? body.scrollTop : 0;
+  drawnSheet = top;
   body.innerHTML = '';
-  body.scrollTop = 0;
   top.render(body);
+  body.scrollTop = y;
   updateHUD();
 }
 function closeSheet() { sheet.stack = []; drawSheet(); }
